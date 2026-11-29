@@ -9,7 +9,7 @@ Modular authentication with pluggable token transport, JWT generation, and refre
 | `Kootam.Authentication.Jwt` | JWT token generation & validation |
 | `Kootam.Authentication.SqlServer` | Refresh tokens in SQL Server (EF Core) |
 | `Kootam.Authentication.Redis` | Refresh tokens in Redis |
-| `Kootam.Authentication.InMemory` | In-memory token store (dev/WIP) |
+| `Kootam.Authentication.InMemory` | In-memory refresh tokens with device binding and family reuse detection |
 
 **Samples:**
 - `Extensions/Authentication/Kootam.Authentication/src/Kootam.Authentication.Sample/`
@@ -167,6 +167,24 @@ Inject `ICurrentUserAccessor` to read the authenticated user in handlers/service
 Pair with `Kootam.UserManagement.Abstractions.IUserInfoService` for richer user context — see [user-management.md](./user-management.md).
 
 ---
+
+## Refresh token families
+
+Redis and in-memory refresh stores keep nullable `DeviceId`, `UserAgent`, and `FamilyId`. `RotateAsync` keeps the family id. Presenting a revoked token revokes the whole family and writes a security log. A stored device id that does not match the presented token is rejected. `RevokeAllForUserAsync` and `ListActiveAsync` are implemented by those two stores. The SQL Server store is unchanged until its mapping is approved; the new interface methods throw `NotSupportedException` there.
+
+Redis keys are `auth:refresh:{token}`, `auth:refresh-user:{userId}`, and `auth:refresh-family:{familyId}` with no extra prefix.
+
+## Credentials and trusted devices
+
+`Kootam.Authentication.Credentials` checks passwords and decides when OTP is still required. The application stores the hash through `IPasswordHashStore` and hashes with `IPasswordHasherService`.
+
+Register `AddInMemoryCaching` or `AddRedisCaching`, then `AddKootamCredentials`. `AddInMemoryTrustedDevices` and `AddRedisTrustedDevices` register the same cache-backed `ITrustedDeviceStore`.
+
+`SetPasswordAsync` consumes a one-time `IOtpGrantStore` grant. Call `GrantAsync` after a verified OTP. `VerifyAsync` locks the user after `Credentials:MaxFailedAttempts` (default 5) for `LockoutMinutes` (default 15). Minimum length is 8.
+
+`DefaultLoginPolicy` returns `PasswordAllowed` only when the account has completed OTP, the device is trusted, and the password and phone were not changed recently. Otherwise it returns `Otp`.
+
+The sample is `Extensions/Authentication/Kootam.Authentication.Credentials/src/Kootam.Authentication.Credentials.Sample`.
 
 ## Sign In / Sign Out
 

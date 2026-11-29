@@ -7,5 +7,6 @@ public enum ContactOtpStatus
     RateLimited = 3,
     DeliveryFailed = 4,
     InvalidCode = 5,
-    Disabled = 6
+    Disabled = 6,
+    CooldownActive = 7
 }

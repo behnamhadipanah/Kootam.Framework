@@ -13,6 +13,7 @@ These packages provide cross-cutting abstractions, API response envelopes, utili
 | `Kootam.Framework.Abstractions` | Paging queries, `IHasId` marker | [framework-abstractions.md](./framework-abstractions.md) |
 | `Kootam.Framework.Utilities` | `ApiResponse`, exceptions, string/date/file helpers | [framework-utilities.md](./framework-utilities.md) |
 | `Kootam.Utilities.SerilogRegistration` | Serilog enrichers & bootstrap | [serilog-registration.md](./serilog-registration.md) |
+| `Kootam.Utilities.OpenTelemetry` | Traces and metrics | [opentelemetry.md](./opentelemetry.md) |
 | `Kootam.Utilities.ScalarRegistration` | Scalar OpenAPI UI | [scalar-registration.md](./scalar-registration.md) |
 | `Kootam.Framework.Utilities.Tools` | Legacy duplicate of Utilities (avoid) | [framework-utilities.md](./framework-utilities.md#utilities-vs-utilitiestools) |
 
@@ -26,6 +27,7 @@ Common/
 ├── Kootam.Framework.Utilities.Common/      # → NuGet: Kootam.Framework.Utilities
 ├── Kootam.Framework.Utilities.Tools/       # Legacy (do not use in new projects)
 ├── Kootam.Utilities.SerilogRegistration/   # Structured logging enrichers
+├── Kootam.Utilities.OpenTelemetry/         # Traces and metrics
 ├── Kootam.Utilities.ScalarRegistration/    # API documentation UI
 └── docs/                                   # This documentation
 ```
@@ -41,6 +43,7 @@ Common/
 | Persian/Arabic string normalization | `Kootam.Framework.Utilities` |
 | Domain/business exceptions | `Kootam.Framework.Utilities` |
 | Structured logging with user/app context | `Kootam.Utilities.SerilogRegistration` |
+| Traces and metrics | `Kootam.Utilities.OpenTelemetry` |
 | Interactive API docs (Scalar) | `Kootam.Utilities.ScalarRegistration` |
 
 ---

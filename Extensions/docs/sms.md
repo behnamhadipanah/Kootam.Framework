@@ -59,3 +59,7 @@ await sms.SendAsync("+989120000000", "Your profile was updated.", cancellationTo
 ```
 
 این مسیر قالب کد را صدا نمی‌زند.
+
+## Fallback
+
+`FallbackSmsOtpSender` wraps an ordered list of `ISmsOtpSender`. It tries the next provider when one throws. After `Sms:Fallback:FailuresBeforeOpen` consecutive failures (default 3) that provider is skipped for `OpenSeconds` (default 30). A second provider adapter is not included; pass any `ISmsOtpSender` implementation. Codes are still logged only by `LogSmsSender` when `Sms:Mode` is `Log`.

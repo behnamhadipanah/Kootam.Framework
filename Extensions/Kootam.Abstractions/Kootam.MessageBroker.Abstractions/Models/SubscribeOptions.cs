@@ -10,4 +10,10 @@ public class SubscribeOptions
     public bool Durable { get; set; } = true;
     public bool Exclusive { get; set; } = false;
     public bool AutoDelete { get; set; } = false;
+
+    /// <summary>Number of consumers started for the queue. Default is 1.</summary>
+    public int ConsumerCount { get; set; } = 1;
+
+    /// <summary>Handler failures before the original body is published to the dead-letter queue.</summary>
+    public int MaxDeliveryAttempts { get; set; } = 5;
 }

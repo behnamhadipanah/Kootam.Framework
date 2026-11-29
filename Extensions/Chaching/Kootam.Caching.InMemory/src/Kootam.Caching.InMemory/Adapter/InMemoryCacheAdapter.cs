@@ -3,9 +3,12 @@ using Kootam.Caching.Abstractions;
 
 namespace Kootam.Caching.InMemory.Adapter;
 
-public class InMemoryCacheAdapter : ICacheStore
+public class InMemoryCacheAdapter : ICacheStore, IAtomicCounter, IDistributedLock
 {
     private readonly ConcurrentDictionary<string, Entry> store = new();
+    private readonly ConcurrentDictionary<string, CounterEntry> counters = new();
+    private readonly ConcurrentDictionary<string, LockEntry> locks = new();
+    private readonly object gate = new();
     private readonly TimeProvider clock;
 
     public InMemoryCacheAdapter(TimeProvider? timeProvider = null)
@@ -43,5 +46,100 @@ public class InMemoryCacheAdapter : ICacheStore
         return entry.Value;
     }
 
+    public Task<CounterResult> IncrementAsync(string key, TimeSpan ttlOnCreate, long by = 1, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        lock (gate)
+        {
+            var now = clock.GetUtcNow();
+            if (!counters.TryGetValue(key, out var current) || IsExpired(current.ExpiresAt, now))
+            {
+                var created = new CounterEntry(by, now.Add(ttlOnCreate));
+                counters[key] = created;
+                return Task.FromResult(new CounterResult(created.Value, ttlOnCreate));
+            }
+
+            var value = current.Value + by;
+            var expiresAt = value == by ? now.Add(ttlOnCreate) : current.ExpiresAt;
+            counters[key] = current with { Value = value, ExpiresAt = expiresAt };
+            return Task.FromResult(new CounterResult(value, Remaining(expiresAt, now)));
+        }
+    }
+
+    public Task<long> GetAsync(string key, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        lock (gate)
+        {
+            var now = clock.GetUtcNow();
+            if (!counters.TryGetValue(key, out var current) || IsExpired(current.ExpiresAt, now))
+            {
+                counters.TryRemove(key, out _);
+                return Task.FromResult(0L);
+            }
+
+            return Task.FromResult(current.Value);
+        }
+    }
+
+    public Task ResetAsync(string key, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        counters.TryRemove(key, out _);
+        return Task.CompletedTask;
+    }
+
+    public Task<ILockHandle?> TryAcquireAsync(string key, TimeSpan ttl, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        lock (gate)
+        {
+            var now = clock.GetUtcNow();
+            if (locks.TryGetValue(key, out var current) && !IsExpired(current.ExpiresAt, now))
+                return Task.FromResult<ILockHandle?>(null);
+
+            var token = Guid.NewGuid().ToString("N");
+            locks[key] = new LockEntry(token, now.Add(ttl));
+            return Task.FromResult<ILockHandle?>(new MemoryLockHandle(this, key, token));
+        }
+    }
+
+    internal bool Release(string key, string token)
+    {
+        lock (gate)
+        {
+            if (!locks.TryGetValue(key, out var current) || !string.Equals(current.Token, token, StringComparison.Ordinal))
+                return false;
+
+            locks.TryRemove(key, out _);
+            return true;
+        }
+    }
+
+    private static bool IsExpired(DateTimeOffset? expiresAt, DateTimeOffset now)
+        => expiresAt is { } deadline && deadline <= now;
+
+    private static TimeSpan? Remaining(DateTimeOffset? expiresAt, DateTimeOffset now)
+        => expiresAt is { } deadline && deadline > now ? deadline - now : null;
+
     private sealed record Entry(object Value, DateTimeOffset? ExpiresAt);
+
+    private sealed record CounterEntry(long Value, DateTimeOffset? ExpiresAt);
+
+    private sealed record LockEntry(string Token, DateTimeOffset ExpiresAt);
+
+    private sealed class MemoryLockHandle(InMemoryCacheAdapter owner, string key, string token) : ILockHandle
+    {
+        private int released;
+
+        public string Key { get; } = key;
+
+        public ValueTask DisposeAsync()
+        {
+            if (Interlocked.Exchange(ref released, 1) == 0)
+                owner.Release(Key, token);
+
+            return ValueTask.CompletedTask;
+        }
+    }
 }

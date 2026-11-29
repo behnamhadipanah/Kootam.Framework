@@ -81,10 +81,20 @@ public class RabbitMqConnection : IMessageBrokerConnection
             logger: _logger,
             operationName: "RabbitMQ.Connect");
     /// <summary>Opens a fresh channel. Caller is responsible for disposing it.</summary>
-    public async Task<IChannel> CreateChannelAsync(CancellationToken cancellationToken = default)
+    public Task<IChannel> CreateChannelAsync(CancellationToken cancellationToken = default)
+        => OpenChannelAsync(publisherConfirmations: false, cancellationToken);
+
+    /// <summary>Opens a channel that waits for publisher confirms on each publish.</summary>
+    public Task<IChannel> CreateConfirmedChannelAsync(CancellationToken cancellationToken = default)
+        => OpenChannelAsync(publisherConfirmations: true, cancellationToken);
+
+    private async Task<IChannel> OpenChannelAsync(bool publisherConfirmations, CancellationToken cancellationToken)
     {
         var connection = await _connectionLazy.Value.WaitAsync(cancellationToken);
-        return await connection.CreateChannelAsync(cancellationToken: cancellationToken);
+        var options = new CreateChannelOptions(
+            publisherConfirmationsEnabled: publisherConfirmations,
+            publisherConfirmationTrackingEnabled: publisherConfirmations);
+        return await connection.CreateChannelAsync(options, cancellationToken);
     }
     
     public async ValueTask DisposeAsync()

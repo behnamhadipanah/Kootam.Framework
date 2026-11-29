@@ -11,11 +11,15 @@ Each extension is a standalone NuGet package under `Extensions/`. Abstractions d
 | Area | Abstraction | Implementations | Doc |
 |------|-------------|-----------------|-----|
 | CQRS | `Kootam.Cqrs.Abstractions` | `Kootam.Cqrs` | [cqrs.md](./cqrs.md) |
-| Authentication | `Kootam.Authentication.Abstractions` | `Kootam.Authentication`, `.Jwt`, `.SqlServer`, `.Redis`, `.InMemory`, `.SignIn` | [authentication.md](./authentication.md), [sign-in.md](./sign-in.md) |
-| Send | `Kootam.Email.Abstractions`, `Kootam.Sms.Abstractions` | `Kootam.Email`, `Kootam.Sms` | [email.md](./email.md), [sms.md](./sms.md) |
+| Authentication | `Kootam.Authentication.Abstractions` | `Kootam.Authentication`, `.Jwt`, `.SqlServer`, `.Redis`, `.InMemory`, `.SignIn`, `.Credentials` | [authentication.md](./authentication.md), [sign-in.md](./sign-in.md) |
+| Send | `Kootam.Email.Abstractions`, `Kootam.Sms.Abstractions`, `Kootam.Push.Abstractions` | `Kootam.Email`, `Kootam.Sms`, `Kootam.Push.Fcm` | [email.md](./email.md), [sms.md](./sms.md), [push.md](./push.md) |
 | Caching | `Kootam.Caching.Abstractions` | `Kootam.Caching.InMemory`, `.Redis`, `.Sql` | [caching.md](./caching.md) |
 | Auto Mapping | `Kootam.AutoMap.Abstractions` | `Kootam.AutoMap.AutoMapper`, `Kootam.AutoMap.Mapster` | [automap.md](./automap.md) |
 | Message Broker | `Kootam.MessageBroker.Abstractions` | `Kootam.MessageBroker.RabbitMQ`, `.Kafka`, `.AzureServiceBus` | [message-broker.md](./message-broker.md) |
+| Outbox | — | `Kootam.Outbox` | [outbox.md](./outbox.md) |
+| Jobs | `Kootam.Jobs.Abstractions` | `Kootam.Jobs` | [jobs.md](./jobs.md) |
+| Modules | — | `Kootam.Modules` | [modules.md](./modules.md) |
+| Postgres | — | `Kootam.Persistence.Postgres` | [postgres.md](./postgres.md) |
 | Translation | `Kootam.Translator.Abstractions` | `Kootam.Translator.Json`, `Kootam.Translator.Database` | [translator.md](./translator.md) |
 | User Management | `Kootam.UserManagement.Abstractions` | `Kootam.UserManagement` | [user-management.md](./user-management.md) |
 | Shared contracts | `Kootam.Abstractions/*` | — | [abstractions.md](./abstractions.md) |
@@ -35,6 +39,8 @@ Extensions/
 ├── Chaching/                # Note: folder name uses "Chaching"
 ├── AutoMap/
 ├── MessageBroker/
+├── Jobs/
+├── Modules/
 ├── Translator/
 ├── UserManagement/
 ├── Serializers/             # Work in progress
@@ -79,6 +85,7 @@ Each extension follows a common structure:
 | Contact OTP and external sign-in | `Kootam.Authentication.SignIn`. The host adds Kootam email and SMS when those channels are enabled. |
 | Branded email | `Kootam.Email` |
 | SMS | `Kootam.Sms` |
+| Push notifications | `Kootam.Push.Fcm` |
 | Refresh tokens in SQL Server | `Kootam.Authentication.SqlServer` |
 | Refresh tokens in Redis | `Kootam.Authentication.Redis` |
 | Dev/test caching | `Kootam.Caching.InMemory` |
@@ -86,6 +93,9 @@ Each extension follows a common structure:
 | Object mapping (performance) | `Kootam.AutoMap.Mapster` |
 | Object mapping (convention) | `Kootam.AutoMap.AutoMapper` |
 | Event-driven messaging | `Kootam.MessageBroker.RabbitMQ` |
+| In-process recurring jobs | `Kootam.Jobs` |
+| One schema per module | `Kootam.Modules` |
+| PostgreSQL EF Core | `Kootam.Persistence.Postgres` |
 | Static JSON translations | `Kootam.Translator.Json` |
 | Database-driven i18n | `Kootam.Translator.Database` |
 

@@ -15,6 +15,8 @@ namespace Kootam.Authentication.SignIn.Services;
 
 public sealed class ContactOtpService(
     ICacheStore cache,
+    IAtomicCounter counters,
+    IDistributedLock locks,
     IContactOtpCodeGenerator codeGenerator,
     IOptions<SignInOptions> options,
     IOptions<EmailOptions> emailOptions,
@@ -24,9 +26,16 @@ public sealed class ContactOtpService(
     IEmailSender? emailSender = null,
     ISmsOtpSender? smsSender = null) : IContactOtpService
 {
+    public Task<ContactOtpResult> RequestAsync(
+        ContactOtpPurpose purpose,
+        string destination,
+        CancellationToken cancellationToken = default)
+        => RequestAsync(purpose, destination, null, cancellationToken);
+
     public async Task<ContactOtpResult> RequestAsync(
         ContactOtpPurpose purpose,
         string destination,
+        ContactOtpRequestContext? context,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -37,21 +46,30 @@ public sealed class ContactOtpService(
         if (!ContactAddress.TryNormalize(purpose, destination, out var normalized))
             return ContactOtpResult.Fail(ContactOtpStatus.InvalidDestination);
 
-        var now = timeProvider.GetUtcNow();
-        var maxRequests = Math.Max(1, settings.MaxRequestsPerWindow);
+        ILockHandle? cooldown = null;
+        if (settings.ResendCooldownSeconds > 0)
+        {
+            var ttl = TimeSpan.FromSeconds(settings.ResendCooldownSeconds);
+            cooldown = await locks.TryAcquireAsync(CooldownKey(purpose, normalized), ttl, cancellationToken);
+            if (cooldown is null)
+                return ContactOtpResult.Fail(ContactOtpStatus.CooldownActive, ttl);
+        }
+
         var window = TimeSpan.FromMinutes(Math.Max(1, settings.RequestWindowMinutes));
-        var rateKey = RateKey(purpose, normalized);
-        var rate = await cache.GetAsync<ContactOtpRateEntry>(rateKey);
-        var count = rate is null || now - rate.WindowStartedAt >= window ? 0 : rate.Count;
-        if (count >= maxRequests)
-            return ContactOtpResult.Fail(ContactOtpStatus.RateLimited);
+        var limited = await LimitAsync(WindowKey(purpose, normalized), window, Math.Max(1, settings.MaxRequestsPerWindow), cancellationToken)
+            ?? await LimitAsync(DailyKey(purpose, normalized), TimeSpan.FromDays(1), Math.Max(1, settings.MaxRequestsPerDayPerDestination), cancellationToken)
+            ?? await LimitAsync(IpKey(context?.Ip), window, Math.Max(1, settings.MaxRequestsPerWindowPerIp), cancellationToken)
+            ?? await LimitAsync(DeviceKey(context?.DeviceId), window, Math.Max(1, settings.MaxRequestsPerWindowPerDevice), cancellationToken);
+        if (limited is not null)
+        {
+            if (cooldown is not null)
+                await cooldown.DisposeAsync();
+            return limited;
+        }
 
-        var windowStartedAt = count == 0 ? now : rate!.WindowStartedAt;
-        await cache.SetAsync(rateKey, new ContactOtpRateEntry(count + 1, windowStartedAt), window);
-
-        var plainCode = codeGenerator.Generate();
+        var plainCode = codeGenerator.Generate(Math.Max(4, settings.Method(purpose).CodeLength));
         var lifetime = TimeSpan.FromMinutes(Math.Max(1, settings.Method(purpose).CodeExpirationMinutes));
-        var expiresAt = now.Add(lifetime);
+        var expiresAt = timeProvider.GetUtcNow().Add(lifetime);
         var codeKey = CodeKey(purpose, normalized);
         await cache.SetAsync(
             codeKey,
@@ -65,6 +83,9 @@ public sealed class ContactOtpService(
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             await cache.RemoveAsync(codeKey);
+            if (cooldown is not null)
+                await cooldown.DisposeAsync();
+
             logger.LogWarning(
                 "Contact OTP delivery failed for {Purpose}. ExceptionType={ExceptionType} Detail={Detail}",
                 purpose,
@@ -104,26 +125,33 @@ public sealed class ContactOtpService(
         }
 
         var maxAttempts = Math.Max(1, options.Value.MaxVerificationAttempts);
-        if (entry.FailedAttempts >= maxAttempts)
+        var failKey = FailKey(purpose, normalized);
+        var remaining = entry.ExpiresAt - now;
+        if (remaining < TimeSpan.FromSeconds(1))
+            remaining = TimeSpan.FromSeconds(1);
+
+        if (await counters.GetAsync(failKey, cancellationToken) >= maxAttempts)
         {
             await cache.RemoveAsync(codeKey);
+            await counters.ResetAsync(failKey, cancellationToken);
             return ContactOtpResult.Fail(ContactOtpStatus.RateLimited);
         }
 
         if (!OtpCodeHasher.Verify(code.Trim(), entry.CodeHash))
         {
-            var remaining = entry.ExpiresAt - now;
-            if (remaining < TimeSpan.FromSeconds(1))
-                remaining = TimeSpan.FromSeconds(1);
+            var failed = await counters.IncrementAsync(failKey, remaining, ct: cancellationToken);
+            if (failed.Value >= maxAttempts)
+            {
+                await cache.RemoveAsync(codeKey);
+                await counters.ResetAsync(failKey, cancellationToken);
+                return ContactOtpResult.Fail(ContactOtpStatus.RateLimited);
+            }
 
-            await cache.SetAsync(
-                codeKey,
-                entry with { FailedAttempts = entry.FailedAttempts + 1 },
-                remaining);
             return ContactOtpResult.Fail(ContactOtpStatus.InvalidCode);
         }
 
         await cache.RemoveAsync(codeKey);
+        await counters.ResetAsync(failKey, cancellationToken);
         return ContactOtpResult.Success(normalized);
     }
 
@@ -170,11 +198,37 @@ public sealed class ContactOtpService(
             : message.Replace(plainCode, "[redacted]", StringComparison.Ordinal);
     }
 
+    private async Task<ContactOtpResult?> LimitAsync(string? key, TimeSpan ttl, int max, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+            return null;
+
+        var current = await counters.IncrementAsync(key, ttl, ct: cancellationToken);
+        return current.Value > max
+            ? ContactOtpResult.Fail(ContactOtpStatus.RateLimited, current.RemainingTtl)
+            : null;
+    }
+
     private static string CodeKey(ContactOtpPurpose purpose, string destination)
         => $"auth:contact-otp:{Fingerprint(purpose, destination)}";
 
-    private static string RateKey(ContactOtpPurpose purpose, string destination)
-        => $"auth:contact-otp-rate:{Fingerprint(purpose, destination)}";
+    private static string WindowKey(ContactOtpPurpose purpose, string destination)
+        => $"auth:contact-otp-window:{Fingerprint(purpose, destination)}";
+
+    private static string DailyKey(ContactOtpPurpose purpose, string destination)
+        => $"auth:contact-otp-day:{Fingerprint(purpose, destination)}";
+
+    private static string FailKey(ContactOtpPurpose purpose, string destination)
+        => $"auth:contact-otp-fail:{Fingerprint(purpose, destination)}";
+
+    private static string CooldownKey(ContactOtpPurpose purpose, string destination)
+        => $"auth:contact-otp-cooldown:{Fingerprint(purpose, destination)}";
+
+    private static string? IpKey(string? ip)
+        => string.IsNullOrWhiteSpace(ip) ? null : $"auth:contact-otp-ip:{ip.Trim()}";
+
+    private static string? DeviceKey(string? deviceId)
+        => string.IsNullOrWhiteSpace(deviceId) ? null : $"auth:contact-otp-device:{deviceId.Trim()}";
 
     private static string Fingerprint(ContactOtpPurpose purpose, string destination)
     {

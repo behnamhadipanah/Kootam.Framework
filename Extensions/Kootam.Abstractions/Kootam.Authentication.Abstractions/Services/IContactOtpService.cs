@@ -10,6 +10,13 @@ public interface IContactOtpService
         string destination,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Requests a code. <paramref name="context"/> supplies IP and device limits. A null context skips those limits.</summary>
+    Task<ContactOtpResult> RequestAsync(
+        ContactOtpPurpose purpose,
+        string destination,
+        ContactOtpRequestContext? context,
+        CancellationToken cancellationToken = default);
+
     Task<ContactOtpResult> VerifyAsync(
         ContactOtpPurpose purpose,
         string destination,

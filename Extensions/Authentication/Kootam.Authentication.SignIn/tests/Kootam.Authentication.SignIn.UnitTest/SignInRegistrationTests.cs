@@ -65,7 +65,10 @@ public class SignInRegistrationTests
     private static ServiceCollection RegisteredCache()
     {
         var services = new ServiceCollection();
-        services.AddSingleton<ICacheStore, MemorySignInCache>();
+        services.AddSingleton<MemorySignInCache>();
+        services.AddSingleton<ICacheStore>(provider => provider.GetRequiredService<MemorySignInCache>());
+        services.AddSingleton<IAtomicCounter>(provider => provider.GetRequiredService<MemorySignInCache>());
+        services.AddSingleton<IDistributedLock>(provider => provider.GetRequiredService<MemorySignInCache>());
         return services;
     }
 }

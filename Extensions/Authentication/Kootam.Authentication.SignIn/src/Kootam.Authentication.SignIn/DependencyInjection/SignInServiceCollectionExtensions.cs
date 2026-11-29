@@ -18,10 +18,12 @@ public static class SignInServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        if (!services.Any(static descriptor => descriptor.ServiceType == typeof(ICacheStore)))
+        if (!services.Any(static descriptor => descriptor.ServiceType == typeof(ICacheStore))
+            || !services.Any(static descriptor => descriptor.ServiceType == typeof(IAtomicCounter))
+            || !services.Any(static descriptor => descriptor.ServiceType == typeof(IDistributedLock)))
         {
             throw new InvalidOperationException(
-                "Register a Kootam ICacheStore before AddKootamSignIn. Call AddRedisCaching when the project uses Redis, or AddInMemoryCaching otherwise.");
+                "Register a Kootam ICacheStore, IAtomicCounter, and IDistributedLock before AddKootamSignIn. Call AddRedisCaching when the project uses Redis, or AddInMemoryCaching otherwise.");
         }
 
         var configured = configuration.GetSection(SignInOptions.SectionName).Get<SignInOptions>() ?? new SignInOptions();

@@ -5,6 +5,12 @@ namespace Kootam.Authentication.SignIn.Services;
 
 internal sealed class NumericContactOtpCodeGenerator : IContactOtpCodeGenerator
 {
-    public string Generate()
-        => RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+    public string Generate() => Generate(6);
+
+    public string Generate(int length)
+    {
+        var digits = Math.Clamp(length, 4, 10);
+        var upper = (int)Math.Pow(10, digits);
+        return RandomNumberGenerator.GetInt32(0, upper).ToString($"D{digits}");
+    }
 }

@@ -13,11 +13,24 @@ public sealed class SignInOptions
         Body = "Use this code to continue."
     };
 
-    public ContactOtpMethodOptions MobileOtp { get; set; } = new() { Enabled = true };
+    public ContactOtpMethodOptions MobileOtp { get; set; } = new()
+    {
+        Enabled = true,
+        CodeExpirationMinutes = 2,
+        CodeLength = 6
+    };
 
     public int MaxRequestsPerWindow { get; set; } = 5;
 
     public int RequestWindowMinutes { get; set; } = 10;
+
+    public int ResendCooldownSeconds { get; set; } = 60;
+
+    public int MaxRequestsPerDayPerDestination { get; set; } = 10;
+
+    public int MaxRequestsPerWindowPerIp { get; set; } = 20;
+
+    public int MaxRequestsPerWindowPerDevice { get; set; } = 10;
 
     public int MaxVerificationAttempts { get; set; } = 5;
 

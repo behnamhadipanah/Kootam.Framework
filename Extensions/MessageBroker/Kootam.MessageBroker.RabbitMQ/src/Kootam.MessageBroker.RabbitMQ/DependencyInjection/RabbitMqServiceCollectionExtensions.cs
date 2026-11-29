@@ -1,11 +1,13 @@
 ﻿using Kootam.MessageBroker.Abstractions.Contracts;
 using Kootam.MessageBroker.RabbitMQ.Connection;
+using Kootam.MessageBroker.RabbitMQ.HealthChecks;
 using Kootam.MessageBroker.RabbitMQ.Options;
 using Kootam.MessageBroker.RabbitMQ.Publisher;
 using Kootam.MessageBroker.RabbitMQ.Serialization;
 using Kootam.MessageBroker.RabbitMQ.Subscriber;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace Kootam.MessageBroker.RabbitMQ.DependencyInjection;
 
@@ -33,6 +35,22 @@ public static class RabbitMqServiceCollectionExtensions
     {
         services.Configure(configure);
         return services.AddRabbitMQCore();
+    }
+
+    /// <summary>Registers a health check named <paramref name="name"/> that opens the RabbitMQ connection.</summary>
+    public static IServiceCollection AddRabbitMQHealthChecks(
+        this IServiceCollection services,
+        string name = "rabbitmq",
+        HealthStatus? failureStatus = null,
+        IEnumerable<string>? tags = null,
+        TimeSpan? timeout = null)
+    {
+        services.AddHealthChecks().AddCheck<RabbitMqHealthCheck>(
+            name,
+            failureStatus ?? HealthStatus.Unhealthy,
+            tags ?? ["ready", "rabbitmq"],
+            timeout);
+        return services;
     }
 
     private static IServiceCollection AddRabbitMQCore(this IServiceCollection services)

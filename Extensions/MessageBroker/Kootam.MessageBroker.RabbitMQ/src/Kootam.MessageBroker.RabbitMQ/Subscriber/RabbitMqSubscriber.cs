@@ -7,6 +7,7 @@ using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 
 namespace Kootam.MessageBroker.RabbitMQ.Subscriber;
+
 public sealed class RabbitMqSubscriber : IMessageSubscriber
 {
     private readonly RabbitMqConnection _connection;
@@ -30,92 +31,163 @@ public sealed class RabbitMqSubscriber : IMessageSubscriber
         CancellationToken cancellationToken = default)
     {
         var opts = options ?? new SubscribeOptions();
+        var dlx = queueName + ".dlx";
+        var dlq = queueName + ".dlq";
 
         try
         {
-            // Channel is kept open for the lifetime of the subscription
             var channel = await _connection.CreateChannelAsync(cancellationToken);
-
-            await channel.BasicQosAsync(
-                prefetchSize: 0,
-                prefetchCount: opts.PrefetchCount,
-                global: false,
-                cancellationToken: cancellationToken);
-
-            await channel.QueueDeclareAsync(
-                queue: queueName,
-                durable: opts.Durable,
-                exclusive: opts.Exclusive,
-                autoDelete: opts.AutoDelete,
-                cancellationToken: cancellationToken);
-
-            // Bind to exchange if provided
-            if (!string.IsNullOrWhiteSpace(opts.Exchange))
+            try
             {
-                await channel.ExchangeDeclareAsync(
-                    exchange: opts.Exchange,
-                    type: opts.ExchangeType,
-                    durable: true,
-                    cancellationToken: cancellationToken);
+                await channel.ExchangeDeclareAsync(dlx, ExchangeType.Direct, durable: true, cancellationToken: cancellationToken);
+                await channel.QueueDeclareAsync(dlq, durable: true, exclusive: false, autoDelete: false, cancellationToken: cancellationToken);
+                await channel.QueueBindAsync(dlq, dlx, dlq, cancellationToken: cancellationToken);
 
-                await channel.QueueBindAsync(
+                await channel.BasicQosAsync(0, opts.PrefetchCount, false, cancellationToken);
+                await channel.QueueDeclareAsync(
                     queue: queueName,
-                    exchange: opts.Exchange,
-                    routingKey: opts.RoutingKey,
+                    durable: opts.Durable,
+                    exclusive: opts.Exclusive,
+                    autoDelete: opts.AutoDelete,
+                    arguments: new Dictionary<string, object?>
+                    {
+                        ["x-dead-letter-exchange"] = dlx,
+                        ["x-dead-letter-routing-key"] = dlq
+                    },
                     cancellationToken: cancellationToken);
-            }
 
-            var consumer = new AsyncEventingBasicConsumer(channel);
+                if (!string.IsNullOrWhiteSpace(opts.Exchange))
+                {
+                    await channel.ExchangeDeclareAsync(opts.Exchange, opts.ExchangeType, durable: true, cancellationToken: cancellationToken);
+                    await channel.QueueBindAsync(queueName, opts.Exchange, opts.RoutingKey, cancellationToken: cancellationToken);
+                }
 
-            consumer.ReceivedAsync += async (_, ea) =>
-            {
-                var messageId = ea.BasicProperties.MessageId ?? "unknown";
+                var consumer = new AsyncEventingBasicConsumer(channel);
+                consumer.ReceivedAsync += async (_, delivery) =>
+                {
+                    var messageId = delivery.BasicProperties.MessageId ?? "unknown";
+                    try
+                    {
+                        var envelope = _serializer.Deserialize<MessageEnvelope<T>>(delivery.Body.ToArray());
+                        if (envelope is null)
+                        {
+                            _logger.LogWarning("Received null envelope on queue '{Queue}'. MessageId={Id}", queueName, messageId);
+                            await DeadLetterAsync(channel, dlx, dlq, delivery, "null envelope", cancellationToken);
+                            return;
+                        }
 
+                        var context = new MessageContext<T>
+                        {
+                            Message = envelope.Payload,
+                            Metadata = envelope.Metadata,
+                            CancellationToken = cancellationToken
+                        };
+
+                        using (_logger.BeginScope(new Dictionary<string, object>
+                        {
+                            ["CorrelationId"] = envelope.Metadata.CorrelationId ?? string.Empty
+                        }))
+                        {
+                            await handler(context);
+                        }
+
+                        if (!opts.AutoAck)
+                            await channel.BasicAckAsync(delivery.DeliveryTag, false, cancellationToken);
+
+                        _logger.LogDebug("Processed message {Id} from queue '{Queue}'.", messageId, queueName);
+                    }
+                    catch (Exception exception)
+                    {
+                        _logger.LogError(exception, "Error processing message {Id} from queue '{Queue}'.", messageId, queueName);
+                        if (opts.AutoAck)
+                            return;
+
+                        var attempt = DeliveryDisposition.ReadAttempt(delivery.BasicProperties.Headers);
+                        if (DeliveryDisposition.ShouldDeadLetter(attempt, opts.MaxDeliveryAttempts))
+                        {
+                            await DeadLetterAsync(channel, dlx, dlq, delivery, exception.Message, cancellationToken);
+                            return;
+                        }
+
+                        await RepublishAsync(channel, queueName, delivery, attempt + 1, cancellationToken);
+                    }
+                };
+
+                var tags = new List<string>();
+                var consumers = Math.Max(1, opts.ConsumerCount);
+                for (var index = 0; index < consumers; index++)
+                {
+                    tags.Add(await channel.BasicConsumeAsync(queueName, opts.AutoAck, consumer, cancellationToken));
+                }
+
+                _logger.LogInformation("Subscribed to queue '{Queue}' with {Consumers} consumer(s).", queueName, consumers);
                 try
                 {
-                    var envelope = _serializer.Deserialize<MessageEnvelope<T>>(ea.Body.ToArray());
-
-                    if (envelope is null)
-                    {
-                        _logger.LogWarning("Received null envelope on queue '{Queue}'. MessageId={Id}", queueName, messageId);
-                        await channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: false);
-                        return;
-                    }
-
-                    var context = new MessageContext<T>
-                    {
-                        Message = envelope.Payload,
-                        Metadata = envelope.Metadata,
-                        CancellationToken = cancellationToken
-                    };
-
-                    await handler(context);
-
-                    if (!opts.AutoAck)
-                        await channel.BasicAckAsync(ea.DeliveryTag, multiple: false);
-
-                    _logger.LogDebug("Processed message {Id} from queue '{Queue}'.", messageId, queueName);
+                    await Task.Delay(Timeout.Infinite, cancellationToken);
                 }
-                catch (Exception ex)
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
-                    _logger.LogError(ex, "Error processing message {Id} from queue '{Queue}'.", messageId, queueName);
-
-                    if (!opts.AutoAck)
-                        await channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: true);
+                    foreach (var tag in tags)
+                        await channel.BasicCancelAsync(tag);
                 }
-            };
-
-            await channel.BasicConsumeAsync(
-                queue: queueName,
-                autoAck: opts.AutoAck,
-                consumer: consumer,
-                cancellationToken: cancellationToken);
-
-            _logger.LogInformation("Subscribed to queue '{Queue}'.", queueName);
+            }
+            finally
+            {
+                await channel.CloseAsync(CancellationToken.None);
+                await channel.DisposeAsync();
+            }
         }
-        catch (Exception ex)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            throw new MessageSubscribeException(queueName, ex);
+            throw new MessageSubscribeException(queueName, exception);
         }
+    }
+
+    private static async Task RepublishAsync(
+        IChannel channel,
+        string queueName,
+        BasicDeliverEventArgs delivery,
+        int nextAttempt,
+        CancellationToken cancellationToken)
+    {
+        var properties = CopyProperties(delivery.BasicProperties);
+        properties.Headers ??= new Dictionary<string, object?>();
+        properties.Headers[DeliveryDisposition.RetryHeader] = nextAttempt;
+        await channel.BasicPublishAsync(string.Empty, queueName, false, properties, delivery.Body, cancellationToken);
+        await channel.BasicAckAsync(delivery.DeliveryTag, false, cancellationToken);
+    }
+
+    private static async Task DeadLetterAsync(
+        IChannel channel,
+        string deadLetterExchange,
+        string deadLetterQueue,
+        BasicDeliverEventArgs delivery,
+        string error,
+        CancellationToken cancellationToken)
+    {
+        var properties = CopyProperties(delivery.BasicProperties);
+        properties.Headers ??= new Dictionary<string, object?>();
+        properties.Headers[DeliveryDisposition.ErrorHeader] = error;
+        await channel.BasicPublishAsync(deadLetterExchange, deadLetterQueue, false, properties, delivery.Body, cancellationToken);
+        await channel.BasicAckAsync(delivery.DeliveryTag, false, cancellationToken);
+    }
+
+    private static BasicProperties CopyProperties(IReadOnlyBasicProperties source)
+    {
+        var headers = new Dictionary<string, object?>();
+        if (source.Headers is not null)
+        {
+            foreach (var header in source.Headers)
+                headers[header.Key] = header.Value;
+        }
+
+        return new BasicProperties
+        {
+            Persistent = source.Persistent,
+            MessageId = source.MessageId,
+            CorrelationId = source.CorrelationId,
+            ContentType = source.ContentType,
+            Headers = headers
+        };
     }
 }

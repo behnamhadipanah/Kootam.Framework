@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Kootam.Utilities.OpenTelemetry/Kootam.Utilities.OpenTelemetry.csproj" />
+    <Project Path="src/Kootam.Utilities.OpenTelemetry.Sample/Kootam.Utilities.OpenTelemetry.Sample.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Kootam.Utilities.OpenTelemetry.UnitTest/Kootam.Utilities.OpenTelemetry.UnitTest.csproj" />
+  </Folder>
+</Solution>

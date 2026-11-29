@@ -128,14 +128,20 @@ public class RedisOptionsTests
         var concrete = Assert.Single(services, static descriptor => descriptor.ServiceType == typeof(RedisCacheAdapter));
         var store = Assert.Single(services, static descriptor => descriptor.ServiceType == typeof(ICacheStore));
         var adapter = Assert.Single(services, static descriptor => descriptor.ServiceType == typeof(ICacheAdapter));
+        var counter = Assert.Single(services, static descriptor => descriptor.ServiceType == typeof(IAtomicCounter));
+        var distributedLock = Assert.Single(services, static descriptor => descriptor.ServiceType == typeof(IDistributedLock));
         Assert.Equal(ServiceLifetime.Singleton, concrete.Lifetime);
         Assert.Equal(ServiceLifetime.Singleton, store.Lifetime);
         Assert.Equal(ServiceLifetime.Singleton, adapter.Lifetime);
+        Assert.Equal(ServiceLifetime.Singleton, counter.Lifetime);
+        Assert.Equal(ServiceLifetime.Singleton, distributedLock.Lifetime);
 
-        var sentinel = new RedisCacheAdapter(null!, null!);
+        var sentinel = new RedisCacheAdapter(null!, null!, null!);
         var provider = new FixedProvider(sentinel);
         Assert.Same(sentinel, store.ImplementationFactory!(provider));
         Assert.Same(sentinel, adapter.ImplementationFactory!(provider));
+        Assert.Same(sentinel, counter.ImplementationFactory!(provider));
+        Assert.Same(sentinel, distributedLock.ImplementationFactory!(provider));
     }
 
     private sealed class FixedProvider(object service) : IServiceProvider

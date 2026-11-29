@@ -17,6 +17,13 @@ public class RefreshToken<TUserKey>
     public DateTime? Revoked { get; set; }
     public string? RevokedByIp { get; set; }
     public string? ReplacedByToken { get; set; }
+
+    public string? DeviceId { get; set; }
+
+    public string? UserAgent { get; set; }
+
+    public Guid? FamilyId { get; set; }
+
     public bool IsActive => Revoked == null && !IsExpired;
 }
 

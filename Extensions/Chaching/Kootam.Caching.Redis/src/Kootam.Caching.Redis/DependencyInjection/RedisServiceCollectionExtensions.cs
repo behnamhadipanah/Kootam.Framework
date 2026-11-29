@@ -99,5 +99,7 @@ public static class RedisCachingServiceCollectionExtensions
         services.AddSingleton<RedisCacheAdapter>();
         services.AddSingleton<ICacheAdapter>(static provider => provider.GetRequiredService<RedisCacheAdapter>());
         services.AddSingleton<ICacheStore>(static provider => provider.GetRequiredService<RedisCacheAdapter>());
+        services.AddSingleton<IAtomicCounter>(static provider => provider.GetRequiredService<RedisCacheAdapter>());
+        services.AddSingleton<IDistributedLock>(static provider => provider.GetRequiredService<RedisCacheAdapter>());
     }
 }

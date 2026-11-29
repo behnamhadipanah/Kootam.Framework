@@ -10,7 +10,7 @@
 
 ## نصب و ثبت
 
-کش Kootam باید قبل از `AddKootamSignIn` ثبت شده باشد. ورود همان `ICacheStore` را مصرف می‌کند. اگر Redis در پروژه است و لازم است، `AddRedisCaching` را صدا بزنید. در غیر این صورت `AddInMemoryCaching`.
+کش Kootam باید قبل از `AddKootamSignIn` ثبت شده باشد. ورود `ICacheStore`، `IAtomicCounter` و `IDistributedLock` را مصرف می‌کند. `AddRedisCaching` و `AddInMemoryCaching` هر سه را روی یک نمونه ثبت می‌کنند.
 
 ارسال از پکیج‌های موجود Email و Sms است. ورود نامه را با `IEmailDocumentRenderer` و `IEmailSender` می‌سازد و کد موبایل را با `ISmsOtpSender` می‌فرستد. اگر `EmailOtp` روشن باشد و ایمیل ثبت نشده باشد، یا `MobileOtp` روشن باشد و پیامک ثبت نشده باشد، `AddKootamSignIn` خطا می‌دهد. کانال دیگری با جایگزینی همان `IEmailSender` یا `ISmsOtpSender` وصل می‌شود.
 
@@ -33,6 +33,10 @@ builder.Services.AddKootamSignIn(builder.Configuration);
   "SignIn": {
     "MaxRequestsPerWindow": 5,
     "RequestWindowMinutes": 10,
+    "ResendCooldownSeconds": 60,
+    "MaxRequestsPerDayPerDestination": 10,
+    "MaxRequestsPerWindowPerIp": 20,
+    "MaxRequestsPerWindowPerDevice": 10,
     "MaxVerificationAttempts": 5,
     "EmailOtp": {
       "Enabled": true,
@@ -43,7 +47,8 @@ builder.Services.AddKootamSignIn(builder.Configuration);
     },
     "MobileOtp": {
       "Enabled": true,
-      "CodeExpirationMinutes": 10
+      "CodeLength": 6,
+      "CodeExpirationMinutes": 2
     },
     "External": {
       "Google": { "Enabled": true, "ClientIds": ["web.apps.googleusercontent.com"] },

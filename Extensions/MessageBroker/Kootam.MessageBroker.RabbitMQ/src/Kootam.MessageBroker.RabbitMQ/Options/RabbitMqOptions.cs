@@ -16,4 +16,7 @@ public sealed class RabbitMqOptions
 
     /// <summary>Base delay (seconds) for exponential backoff.</summary>
     public int RetryBaseDelaySeconds { get; set; } = 2;
+
+    /// <summary>How long a publish waits for a broker confirm.</summary>
+    public int ConfirmTimeoutSeconds { get; set; } = 5;
 }

@@ -100,7 +100,10 @@ Kootam.Framework/
 | **Auto Mapping** | `Kootam.AutoMap.AutoMapper`, `Kootam.AutoMap.Mapster` |
 | **Translation** | `Kootam.Translator.Json`, `Kootam.Translator.Database` |
 | **User Management** | `Kootam.UserManagement` |
-| **Observability** | `Kootam.Utilities.SerilogRegistration`, `Kootam.Utilities.ScalarRegistration` |
+| **Jobs** | `Kootam.Jobs`, `Kootam.Jobs.Abstractions` |
+| **Modules** | `Kootam.Modules` |
+| **Postgres** | `Kootam.Persistence.Postgres` |
+| **Observability** | `Kootam.Utilities.SerilogRegistration`, `Kootam.Utilities.OpenTelemetry`, `Kootam.Utilities.ScalarRegistration` |
 
 Each extension includes a `*.Sample` project demonstrating usage.
 
@@ -345,6 +348,7 @@ builder.Services.AddOpenApi();
 // DbContext
 builder.Services.AddDbContext<AppCommandDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("Default")));
+// Postgres: builder.Services.AddKootamNpgsql<AppCommandDbContext>(builder.Configuration);
 
 // Repositories & UoW
 builder.Services.AddScoped(typeof(ICommandRepository<,>), typeof(CommandRepository<,,>));
@@ -404,6 +408,13 @@ Pick one adapter:
 
 - `Kootam.AutoMap.AutoMapper`
 - `Kootam.AutoMap.Mapster`
+
+### Jobs, modules, Postgres, and OpenTelemetry
+
+- Recurring work inside the process: `Kootam.Jobs` (`AddKootamJobs`). Hangfire or Quartz stay an application choice and can run the same `IRecurringJob` types.
+- One schema per module: `Kootam.Modules`.
+- PostgreSQL: `Kootam.Persistence.Postgres` (`AddKootamNpgsql`). SQL Server hosts keep `UseSqlServer`.
+- Traces and metrics: `Kootam.Utilities.OpenTelemetry` (`AddKootamOpenTelemetry`), alongside the existing Serilog registration.
 
 ---
 

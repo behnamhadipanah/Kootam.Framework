@@ -5,9 +5,12 @@ using Kootam.Sms;
 
 namespace Kootam.Authentication.SignIn.UnitTest;
 
-internal sealed class MemorySignInCache : ICacheStore
+internal sealed class MemorySignInCache : ICacheStore, IAtomicCounter, IDistributedLock
 {
     private readonly Dictionary<string, (object Value, DateTimeOffset? Expires)> items = [];
+    private readonly Dictionary<string, (long Value, DateTimeOffset Expires)> counters = [];
+    private readonly Dictionary<string, (string Token, DateTimeOffset Expires)> locks = [];
+    private readonly object gate = new();
 
     public TimeProvider Clock { get; set; } = TimeProvider.System;
 
@@ -33,6 +36,81 @@ internal sealed class MemorySignInCache : ICacheStore
         }
 
         return entry.Value;
+    }
+
+    public Task<CounterResult> IncrementAsync(string key, TimeSpan ttlOnCreate, long by = 1, CancellationToken ct = default)
+    {
+        lock (gate)
+        {
+            var now = Clock.GetUtcNow();
+            if (!counters.TryGetValue(key, out var current) || current.Expires <= now)
+            {
+                counters[key] = (by, now.Add(ttlOnCreate));
+                return Task.FromResult(new CounterResult(by, ttlOnCreate));
+            }
+
+            var value = current.Value + by;
+            counters[key] = (value, current.Expires);
+            return Task.FromResult(new CounterResult(value, current.Expires - now));
+        }
+    }
+
+    public Task<long> GetAsync(string key, CancellationToken ct = default)
+    {
+        lock (gate)
+        {
+            var now = Clock.GetUtcNow();
+            if (!counters.TryGetValue(key, out var current) || current.Expires <= now)
+            {
+                counters.Remove(key);
+                return Task.FromResult(0L);
+            }
+
+            return Task.FromResult(current.Value);
+        }
+    }
+
+    public Task ResetAsync(string key, CancellationToken ct = default)
+    {
+        lock (gate)
+        {
+            counters.Remove(key);
+            return Task.CompletedTask;
+        }
+    }
+
+    public Task<ILockHandle?> TryAcquireAsync(string key, TimeSpan ttl, CancellationToken ct = default)
+    {
+        lock (gate)
+        {
+            var now = Clock.GetUtcNow();
+            if (locks.TryGetValue(key, out var current) && current.Expires > now)
+                return Task.FromResult<ILockHandle?>(null);
+
+            var token = Guid.NewGuid().ToString("N");
+            locks[key] = (token, now.Add(ttl));
+            return Task.FromResult<ILockHandle?>(new Handle(this, key, token));
+        }
+    }
+
+    private void Release(string key, string token)
+    {
+        lock (gate)
+        {
+            if (locks.TryGetValue(key, out var current) && current.Token == token)
+                locks.Remove(key);
+        }
+    }
+
+    private sealed class Handle(MemorySignInCache owner, string key, string token) : ILockHandle
+    {
+        public string Key { get; } = key;
+
+        public ValueTask DisposeAsync()
+        {
+            owner.Release(Key, token);
+            return ValueTask.CompletedTask;
+        }
     }
 }
 

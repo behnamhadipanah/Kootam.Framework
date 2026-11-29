@@ -65,7 +65,9 @@ public sealed class RabbitMqPublisher : IMessagePublisher
         PublishOptions? options,
         CancellationToken cancellationToken)
     {
-        await using var channel = await _connection.CreateChannelAsync(cancellationToken);
+        await using var channel = await _connection.CreateConfirmedChannelAsync(cancellationToken);
+        using var confirmTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        confirmTimeout.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, _options.ConfirmTimeoutSeconds)));
 
         await channel.QueueDeclareAsync(
             queue: queueName,
@@ -98,7 +100,7 @@ public sealed class RabbitMqPublisher : IMessagePublisher
             mandatory: false,
             basicProperties: props,
             body: body,
-            cancellationToken: cancellationToken);
+            cancellationToken: confirmTimeout.Token);
 
         _logger.LogDebug(
             "Published message {MessageId} to queue '{Queue}'.",

@@ -6,6 +6,9 @@ public sealed class ContactOtpMethodOptions
 
     public int CodeExpirationMinutes { get; set; } = 10;
 
+    /// <summary>Number of digits in the generated code.</summary>
+    public int CodeLength { get; set; } = 6;
+
     public string Subject { get; set; } = "Sign-in code";
 
     public string Body { get; set; } = "Use this code to continue.";

@@ -1,4 +1,5 @@
 ﻿using Kootam.Caching.Abstractions;
+using Kootam.Caching.Redis.Context;
 using Kootam.Caching.Redis.Repository;
 using Microsoft.Extensions.Logging;
 
@@ -8,18 +9,21 @@ namespace Kootam.Caching.Redis.Adapter;
 /// High-level cache adapter implementation
 /// Provides simplified API for common caching patterns
 /// </summary>
-public class RedisCacheAdapter : ICacheAdapter
+public partial class RedisCacheAdapter : ICacheAdapter
 {
     private readonly IRedisRepository _repository;
+    private readonly IRedisContext _redisContext;
     private readonly ILogger<RedisCacheAdapter> _logger;
     private readonly string? _configName;
 
     public RedisCacheAdapter(
         IRedisRepository repository,
+        IRedisContext redisContext,
         ILogger<RedisCacheAdapter> logger,
         string? configName = null)
     {
         _repository = repository;
+        _redisContext = redisContext;
         _logger = logger;
         _configName = configName;
     }

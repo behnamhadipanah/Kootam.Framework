@@ -27,6 +27,7 @@ public class UnitOfWork<TDbContext>(BaseCommandDbContext<TDbContext> context) : 
         int result = context.SaveChanges();
         _transaction?.Commit();
         _transaction = null;
+        context.DispatchAfterCommitAsync().GetAwaiter().GetResult();
         return result > 0;
     }
 
@@ -39,6 +40,7 @@ public class UnitOfWork<TDbContext>(BaseCommandDbContext<TDbContext> context) : 
         }
 
         _transaction = null;
+        await context.DispatchAfterCommitAsync(cancellationToken);
         return result > 0;
     }
 
@@ -59,9 +61,10 @@ public class UnitOfWork<TDbContext>(BaseCommandDbContext<TDbContext> context) : 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         try
         {
-            await action(); //per business logic
+            await action();
             await context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            await context.DispatchAfterCommitAsync(cancellationToken);
         }
         catch
         {

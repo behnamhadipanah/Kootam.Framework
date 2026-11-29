@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Kootam.Modules/Kootam.Modules.csproj" />
+    <Project Path="src/Kootam.Modules.Sample/Kootam.Modules.Sample.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Kootam.Modules.UnitTest/Kootam.Modules.UnitTest.csproj" />
+  </Folder>
+  <Project Path="../../../Infrastructure/Kootam.Framework.Infrastructure/Kootam.Framework.Infrastructure.csproj" />
+</Solution>

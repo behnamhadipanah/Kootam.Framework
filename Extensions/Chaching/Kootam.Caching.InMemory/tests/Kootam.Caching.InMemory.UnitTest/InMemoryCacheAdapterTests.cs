@@ -43,7 +43,10 @@ public class InMemoryCacheAdapterTests
 
         using var provider = services.BuildServiceProvider();
 
-        Assert.IsType<InMemoryCacheAdapter>(provider.GetRequiredService<ICacheStore>());
+        var store = provider.GetRequiredService<ICacheStore>();
+        Assert.IsType<InMemoryCacheAdapter>(store);
+        Assert.Same(store, provider.GetRequiredService<IAtomicCounter>());
+        Assert.Same(store, provider.GetRequiredService<IDistributedLock>());
     }
 
     private sealed record Payload(string Value);

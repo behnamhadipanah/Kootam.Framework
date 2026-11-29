@@ -22,7 +22,7 @@ Publish/subscribe messaging with a transport-agnostic abstraction. Currently **R
 | `MessageEnvelope<T>` | Payload + metadata |
 | `MessageContext<T>` | Received message context |
 | `MessageMetadata` | CorrelationId, Source, Headers |
-| `SubscribeOptions` | PrefetchCount, AutoAck, Durable |
+| `SubscribeOptions` | PrefetchCount, AutoAck, Durable, Exchange, ExchangeType, RoutingKey, ConsumerCount |
 | `PublishOptions` | Publish settings |
 
 ---
@@ -49,7 +49,8 @@ builder.Services.AddRabbitMQ(builder.Configuration);
     "VirtualHost": "/",
     "ClientProvidedName": "MyService",
     "RetryCount": 5,
-    "RetryBaseDelaySeconds": 2
+    "RetryBaseDelaySeconds": 2,
+    "ConfirmTimeoutSeconds": 5
   }
 }
 ```
@@ -173,6 +174,23 @@ Use past-tense names: `{Entity}{Action}Event`.
 Sample uses `Host.CreateDefaultBuilder` with `OrderPublisherWorker` and `OrderSubscriberWorker`.
 
 ---
+
+## Reliability
+
+Publishes call `ConfirmSelect` and wait up to `ConfirmTimeoutSeconds`. Each consumed queue gets `{queue}.dlq` and a direct dead-letter exchange. Handler failures are republished with `x-retry-count` until `SubscribeOptions.MaxDeliveryAttempts`, then the original body is published to the dead-letter queue with an `x-error` header. `ConsumerCount` starts that many consumers. Cancelling the subscribe token cancels the consumers and closes the channel. The handler runs inside a logging scope that contains `CorrelationId`.
+
+Topic subscriptions use the existing options. The default exchange type stays `direct`.
+
+```csharp
+new SubscribeOptions
+{
+    Exchange = "events",
+    ExchangeType = "topic",
+    RoutingKey = "listing.*"
+}
+```
+
+`AddRabbitMQHealthChecks()` registers a check named `rabbitmq`. The sample broker is `Extensions/MessageBroker/Kootam.MessageBroker.RabbitMQ/src/Kootam.MessageBroker.RabbitMQ.Sample/docker-compose.yml`. This repository has no Testcontainers project, so retry and dead-letter decisions are unit-tested without a broker. A queue that was already declared without the dead-letter arguments must be deleted before subscribe, because RabbitMQ rejects the new declaration.
 
 ## Agent Rules
 

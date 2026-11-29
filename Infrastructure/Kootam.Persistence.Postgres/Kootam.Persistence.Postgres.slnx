@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Kootam.Persistence.Postgres/Kootam.Persistence.Postgres.csproj" />
+    <Project Path="src/Kootam.Persistence.Postgres.Sample/Kootam.Persistence.Postgres.Sample.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Kootam.Persistence.Postgres.UnitTest/Kootam.Persistence.Postgres.UnitTest.csproj" />
+  </Folder>
+</Solution>

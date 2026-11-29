@@ -55,7 +55,7 @@ builder.Services
     .AddRedisHealthChecks();
 ```
 
-`AddRedisCaching` registers one `RedisCacheAdapter` as both `ICacheStore` and `ICacheAdapter`. Inject `ICacheStore` unless the call site needs the extra adapter operations.
+`AddRedisCaching` registers one `RedisCacheAdapter` as `ICacheStore`, `ICacheAdapter`, `IAtomicCounter`, and `IDistributedLock`. Inject `ICacheStore` unless the call site needs the extra operations. `AddInMemoryCaching` registers the same in-memory instance for `ICacheStore`, `IAtomicCounter`, and `IDistributedLock`.
 
 **appsettings.json:**
 
@@ -149,7 +149,30 @@ Use namespaced keys to avoid collisions:
 {service}:{entity}:list:{hash}   → product:list:abc123
 ```
 
-Always set expiry for data that can become stale.
+Always set expiry for data that can become stale. Counter and lock keys are passed through unchanged; Redis does not add a prefix.
+
+---
+
+## Atomic counters and locks
+
+`IAtomicCounter.IncrementAsync` creates the key with the given time to live only on the first increment. Later increments do not extend it. `IDistributedLock.TryAcquireAsync` returns null when the key is already held. Disposing the handle releases the lock only when the token still matches; a wrong token is a no-op.
+
+Redis runs this with Lua (`INCRBY` plus `PEXPIRE` when the new value equals the increment, and compare-and-delete for release). Those scripts are not executed in the unit-test project because that project does not start Redis. The in-memory adapter tests the same rules: exact parallel totals, one-time TTL, exclusive locks, expiry, and wrong-token release.
+
+```csharp
+public class RequestLimiter(IAtomicCounter counters, IDistributedLock locks)
+{
+    public async Task<bool> TryStartAsync(string key, CancellationToken ct)
+    {
+        await using var hold = await locks.TryAcquireAsync(key, TimeSpan.FromSeconds(30), ct);
+        if (hold is null)
+            return false;
+
+        var count = await counters.IncrementAsync(key + ":n", TimeSpan.FromMinutes(10), ct: ct);
+        return count.Value <= 10;
+    }
+}
+```
 
 ---
 

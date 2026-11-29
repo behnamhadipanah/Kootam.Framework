@@ -28,8 +28,11 @@ public abstract class AggregateRoot<TKey> : BaseEntity<TKey>, IAggregateRoot
         var onMethod = this.GetType().GetMethod("On", BindingFlags.Instance | BindingFlags.NonPublic, [@event.GetType()]);
         onMethod.Invoke(this, new[] { @event });
     }
-    public void ClearEvents() => _events.Clear();
+    public IReadOnlyCollection<IDomainEvent> DomainEvents => _events is null ? Array.Empty<IDomainEvent>() : _events;
 
+    public void ClearDomainEvents() => ClearEvents();
+
+    public void ClearEvents() => _events?.Clear();
 
     public IEnumerable<IDomainEvent> GetEvents() => _events.AsEnumerable();
 

@@ -1,7 +1,9 @@
 using Kootam.Authentication.Abstractions.Enums;
+using Kootam.Authentication.Abstractions.Models;
 using Kootam.Authentication.Abstractions.Options;
 using Kootam.Authentication.SignIn.Services;
 using Kootam.Email;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -86,6 +88,87 @@ public class ContactOtpServiceTests
         Assert.Equal("123456", renderer.LastCard.Highlight);
     }
 
+    [Fact]
+    public async Task Cooldown_daily_ip_and_device_caps_reject_extra_requests()
+    {
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 11, 3, 12, 0, 0, TimeSpan.Zero));
+        var cache = new MemorySignInCache { Clock = clock };
+        var settings = new SignInOptions
+        {
+            ResendCooldownSeconds = 60,
+            MaxRequestsPerDayPerDestination = 2,
+            MaxRequestsPerWindow = 100,
+            MaxRequestsPerWindowPerIp = 1,
+            MaxRequestsPerWindowPerDevice = 1
+        };
+        var service = CreateService(cache, new RecordingEmailSender(), new RecordingSmsSender(), "123456", clock, signIn: settings);
+
+        var first = await service.RequestAsync(ContactOtpPurpose.EmailLogin, "ada@example.com");
+        var cooled = await service.RequestAsync(ContactOtpPurpose.EmailLogin, "ada@example.com");
+        Assert.Equal(ContactOtpStatus.Success, first.Status);
+        Assert.Equal(ContactOtpStatus.CooldownActive, cooled.Status);
+        Assert.NotNull(cooled.RetryAfter);
+
+        clock.Move(TimeSpan.FromSeconds(61));
+        var second = await service.RequestAsync(ContactOtpPurpose.EmailLogin, "ada@example.com");
+        clock.Move(TimeSpan.FromSeconds(61));
+        var daily = await service.RequestAsync(ContactOtpPurpose.EmailLogin, "ada@example.com");
+        Assert.Equal(ContactOtpStatus.Success, second.Status);
+        Assert.Equal(ContactOtpStatus.RateLimited, daily.Status);
+
+        var ip = await service.RequestAsync(
+            ContactOtpPurpose.EmailLogin,
+            "other@example.com",
+            new ContactOtpRequestContext("203.0.113.8", null));
+        var ipAgain = await service.RequestAsync(
+            ContactOtpPurpose.EmailLogin,
+            "third@example.com",
+            new ContactOtpRequestContext("203.0.113.8", null));
+        var device = await service.RequestAsync(
+            ContactOtpPurpose.EmailLogin,
+            "device@example.com",
+            new ContactOtpRequestContext("198.51.100.10", "device-9"));
+        var deviceAgain = await service.RequestAsync(
+            ContactOtpPurpose.EmailLogin,
+            "device-two@example.com",
+            new ContactOtpRequestContext("198.51.100.11", "device-9"));
+        Assert.Equal(ContactOtpStatus.Success, ip.Status);
+        Assert.Equal(ContactOtpStatus.RateLimited, ipAgain.Status);
+        Assert.Equal(ContactOtpStatus.Success, device.Status);
+        Assert.Equal(ContactOtpStatus.RateLimited, deviceAgain.Status);
+    }
+
+    [Fact]
+    public async Task Parallel_requests_stop_at_the_window_cap()
+    {
+        var cache = new MemorySignInCache();
+        var service = CreateService(
+            cache,
+            new RecordingEmailSender(),
+            new RecordingSmsSender(),
+            "123456",
+            signIn: new SignInOptions { ResendCooldownSeconds = 0, MaxRequestsPerWindow = 10, MaxRequestsPerDayPerDestination = 100 });
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ =>
+            service.RequestAsync(ContactOtpPurpose.EmailLogin, "ada@example.com")));
+
+        Assert.Equal(10, results.Count(result => result.Status == ContactOtpStatus.Success));
+        Assert.Equal(10, results.Count(result => result.Status == ContactOtpStatus.RateLimited));
+    }
+
+    [Fact]
+    public async Task Delivery_failure_log_does_not_contain_the_code()
+    {
+        var logger = new ListLogger();
+        var sms = new RecordingSmsSender { Fail = true };
+        var service = CreateService(new MemorySignInCache(), new RecordingEmailSender(), sms, "123456", logger: logger);
+
+        var result = await service.RequestAsync(ContactOtpPurpose.MobileLogin, "09120000000");
+
+        Assert.Equal(ContactOtpStatus.DeliveryFailed, result.Status);
+        Assert.DoesNotContain(logger.Messages, message => message.Contains("123456", StringComparison.Ordinal));
+    }
+
     private static ContactOtpService CreateService(
         MemorySignInCache cache,
         RecordingEmailSender email,
@@ -93,14 +176,18 @@ public class ContactOtpServiceTests
         string code,
         TimeProvider? time = null,
         RecordingEmailRenderer? renderer = null,
-        EmailOptions? emailOptions = null)
+        EmailOptions? emailOptions = null,
+        SignInOptions? signIn = null,
+        ILogger<ContactOtpService>? logger = null)
         => new(
             cache,
+            cache,
+            cache,
             new FixedCodeGenerator(code),
-            Options.Create(new SignInOptions()),
+            Options.Create(signIn ?? new SignInOptions()),
             Options.Create(emailOptions ?? new EmailOptions()),
             time ?? TimeProvider.System,
-            NullLogger<ContactOtpService>.Instance,
+            logger ?? NullLogger<ContactOtpService>.Instance,
             renderer ?? new RecordingEmailRenderer(),
             email,
             sms);
@@ -112,5 +199,23 @@ public class ContactOtpServiceTests
         public void Move(TimeSpan by) => utcNow = utcNow.Add(by);
 
         public override DateTimeOffset GetUtcNow() => utcNow;
+    }
+
+    private sealed class ListLogger : ILogger<ContactOtpService>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable BeginScope<TState>(TState state) where TState : notnull => NullScope.Instance;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => Messages.Add(formatter(state, exception));
+
+        private sealed class NullScope : IDisposable
+        {
+            public static readonly NullScope Instance = new();
+            public void Dispose() { }
+        }
     }
 }

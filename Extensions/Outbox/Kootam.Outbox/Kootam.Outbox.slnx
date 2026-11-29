@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Kootam.Outbox.Sample/Kootam.Outbox.Sample.csproj" />
+    <Project Path="src/Kootam.Outbox/Kootam.Outbox.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Kootam.Outbox.UnitTest/Kootam.Outbox.UnitTest.csproj" />
+  </Folder>
+  <Project Path="../../../Domain/Kootam.Framework.Domain/Kootam.Framework.Domain.csproj" />
+  <Project Path="../../../Infrastructure/Kootam.Framework.Infrastructure/Kootam.Framework.Infrastructure.csproj" />
+  <Project Path="../../Kootam.Abstractions/Kootam.MessageBroker.Abstractions/Kootam.MessageBroker.Abstractions.csproj" />
+</Solution>

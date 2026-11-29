@@ -8,7 +8,10 @@ public static class InMemoryCachingServiceCollectionExtensions
 {
     public static IServiceCollection AddInMemoryCaching(this IServiceCollection services)
     {
-        services.AddSingleton<ICacheStore, InMemoryCacheAdapter>();
+        services.AddSingleton<InMemoryCacheAdapter>();
+        services.AddSingleton<ICacheStore>(static provider => provider.GetRequiredService<InMemoryCacheAdapter>());
+        services.AddSingleton<IAtomicCounter>(static provider => provider.GetRequiredService<InMemoryCacheAdapter>());
+        services.AddSingleton<IDistributedLock>(static provider => provider.GetRequiredService<InMemoryCacheAdapter>());
 
         return services;
 
