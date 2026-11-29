@@ -20,4 +20,17 @@ public class DeliveryDispositionTests
         Assert.Equal(4, DeliveryDisposition.ReadAttempt(headers));
         Assert.Equal(0, DeliveryDisposition.ReadAttempt(null));
     }
+
+    [Fact]
+    public void Retry_delay_follows_the_configured_tiers()
+    {
+        int[] delays = [5, 30, 120];
+        Assert.Equal(TimeSpan.FromSeconds(5), DeliveryDisposition.DelayForAttempt(1, delays));
+        Assert.Equal(TimeSpan.FromSeconds(30), DeliveryDisposition.DelayForAttempt(2, delays));
+        Assert.Equal(TimeSpan.FromSeconds(120), DeliveryDisposition.DelayForAttempt(3, delays));
+        Assert.Equal(TimeSpan.FromSeconds(120), DeliveryDisposition.DelayForAttempt(4, delays));
+        Assert.Equal(TimeSpan.Zero, DeliveryDisposition.DelayForAttempt(1, []));
+        Assert.Equal("orders.retry.30", DeliveryDisposition.RetryQueueName("orders", TimeSpan.FromSeconds(30)));
+        Assert.Equal("orders", DeliveryDisposition.RetryQueueName("orders", TimeSpan.Zero));
+    }
 }

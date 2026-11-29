@@ -42,6 +42,7 @@ public sealed class RabbitMqSubscriber : IMessageSubscriber
                 await channel.ExchangeDeclareAsync(dlx, ExchangeType.Direct, durable: true, cancellationToken: cancellationToken);
                 await channel.QueueDeclareAsync(dlq, durable: true, exclusive: false, autoDelete: false, cancellationToken: cancellationToken);
                 await channel.QueueBindAsync(dlq, dlx, dlq, cancellationToken: cancellationToken);
+                await DeclareRetryQueuesAsync(channel, queueName, opts.RetryDelaysSeconds, cancellationToken);
 
                 await channel.BasicQosAsync(0, opts.PrefetchCount, false, cancellationToken);
                 await channel.QueueDeclareAsync(
@@ -109,7 +110,14 @@ public sealed class RabbitMqSubscriber : IMessageSubscriber
                             return;
                         }
 
-                        await RepublishAsync(channel, queueName, delivery, attempt + 1, cancellationToken);
+                        var nextAttempt = attempt + 1;
+                        var delay = DeliveryDisposition.DelayForAttempt(nextAttempt, opts.RetryDelaysSeconds);
+                        await RepublishAsync(
+                            channel,
+                            DeliveryDisposition.RetryQueueName(queueName, delay),
+                            delivery,
+                            nextAttempt,
+                            cancellationToken);
                     }
                 };
 
@@ -140,6 +148,37 @@ public sealed class RabbitMqSubscriber : IMessageSubscriber
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             throw new MessageSubscribeException(queueName, exception);
+        }
+    }
+
+    private static async Task DeclareRetryQueuesAsync(
+        IChannel channel,
+        string queueName,
+        IReadOnlyList<int>? delaysSeconds,
+        CancellationToken cancellationToken)
+    {
+        if (delaysSeconds is null)
+            return;
+
+        var declared = new HashSet<int>();
+        foreach (var seconds in delaysSeconds)
+        {
+            if (seconds <= 0 || !declared.Add(seconds))
+                continue;
+
+            var retryQueue = DeliveryDisposition.RetryQueueName(queueName, TimeSpan.FromSeconds(seconds));
+            await channel.QueueDeclareAsync(
+                queue: retryQueue,
+                durable: true,
+                exclusive: false,
+                autoDelete: false,
+                arguments: new Dictionary<string, object?>
+                {
+                    ["x-message-ttl"] = seconds * 1000,
+                    ["x-dead-letter-exchange"] = "",
+                    ["x-dead-letter-routing-key"] = queueName
+                },
+                cancellationToken: cancellationToken);
         }
     }
 

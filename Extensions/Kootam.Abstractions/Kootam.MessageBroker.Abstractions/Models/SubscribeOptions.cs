@@ -16,4 +16,11 @@ public class SubscribeOptions
 
     /// <summary>Handler failures before the original body is published to the dead-letter queue.</summary>
     public int MaxDeliveryAttempts { get; set; } = 5;
+
+    /// <summary>
+    /// Delay in seconds before each retry, selected by the attempt number.
+    /// The last value is reused for later attempts. An empty list republishes immediately.
+    /// Each positive value declares <c>{queue}.retry.{seconds}</c> with that message TTL, dead-lettering back to the main queue.
+    /// </summary>
+    public int[] RetryDelaysSeconds { get; set; } = [5, 30, 120];
 }

@@ -170,9 +170,9 @@ Pair with `Kootam.UserManagement.Abstractions.IUserInfoService` for richer user 
 
 ## Refresh token families
 
-Redis and in-memory refresh stores keep nullable `DeviceId`, `UserAgent`, and `FamilyId`. `RotateAsync` keeps the family id. Presenting a revoked token revokes the whole family and writes a security log. A stored device id that does not match the presented token is rejected. `RevokeAllForUserAsync` and `ListActiveAsync` are implemented by those two stores. The SQL Server store is unchanged until its mapping is approved; the new interface methods throw `NotSupportedException` there.
+Redis and in-memory refresh stores keep nullable `DeviceId`, `UserAgent`, and `FamilyId`. `RotateAsync` keeps the family id and returns the refresh token that is current after the call. Rotation is atomic: Redis uses a compare-and-set script, and the in-memory store holds its gate for the whole rotation. Presenting a rotated token again inside `RefreshTokens:ReuseLeewaySeconds` (default 30) returns the child already issued and does not revoke the family. Outside that window, reuse revokes the whole family and writes a security log. A stored device id that does not match the presented token is rejected. `RevokeAllForUserAsync` and `ListActiveAsync` are implemented by those two stores. The SQL Server store is unchanged until its mapping is approved; the new interface methods throw `NotSupportedException` there.
 
-Redis keys are `auth:refresh:{token}`, `auth:refresh-user:{userId}`, and `auth:refresh-family:{familyId}` with no extra prefix.
+Redis keys are literal: `auth:refresh:{token}`, `auth:refresh-user:{userId}`, `auth:refresh-family:{familyId}`, and `auth:refresh-rotated:{token}`. No prefix is added.
 
 ## Credentials and trusted devices
 

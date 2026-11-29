@@ -12,6 +12,7 @@ public static class InMemoryCachingServiceCollectionExtensions
         services.AddSingleton<ICacheStore>(static provider => provider.GetRequiredService<InMemoryCacheAdapter>());
         services.AddSingleton<IAtomicCounter>(static provider => provider.GetRequiredService<InMemoryCacheAdapter>());
         services.AddSingleton<IDistributedLock>(static provider => provider.GetRequiredService<InMemoryCacheAdapter>());
+        services.AddSingleton<ICacheGetAndRemove>(static provider => provider.GetRequiredService<InMemoryCacheAdapter>());
 
         return services;
 

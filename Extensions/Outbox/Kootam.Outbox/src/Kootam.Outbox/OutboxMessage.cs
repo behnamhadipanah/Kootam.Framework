@@ -26,4 +26,10 @@ public sealed class OutboxMessage
     public string? LockedBy { get; set; }
 
     public string? Error { get; set; }
+
+    /// <summary>
+    /// Optional aggregate identity copied from <see cref="IIntegrationEvent.OrderingKey"/>.
+    /// Publication order for the same key is not guaranteed when a row is retried.
+    /// </summary>
+    public string? OrderingKey { get; set; }
 }

@@ -169,6 +169,86 @@ public class ContactOtpServiceTests
         Assert.DoesNotContain(logger.Messages, message => message.Contains("123456", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task Parallel_correct_verifies_succeed_once()
+    {
+        var cache = new MemorySignInCache();
+        var service = CreateService(
+            cache,
+            new RecordingEmailSender(),
+            new RecordingSmsSender(),
+            "123456",
+            signIn: new SignInOptions { MaxVerificationAttempts = 100, ResendCooldownSeconds = 0 });
+        await service.RequestAsync(ContactOtpPurpose.EmailLogin, "ada@example.com");
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 50).Select(_ =>
+            service.VerifyAsync(ContactOtpPurpose.EmailLogin, "ada@example.com", "123456")));
+
+        Assert.Equal(1, results.Count(result => result.Succeeded));
+    }
+
+    [Fact]
+    public async Task Parallel_wrong_guesses_never_exceed_the_attempt_cap()
+    {
+        var cache = new MemorySignInCache();
+        var service = CreateService(
+            cache,
+            new RecordingEmailSender(),
+            new RecordingSmsSender(),
+            "123456",
+            signIn: new SignInOptions { MaxVerificationAttempts = 5, ResendCooldownSeconds = 0 });
+        await service.RequestAsync(ContactOtpPurpose.EmailLogin, "ada@example.com");
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 50).Select(_ =>
+            service.VerifyAsync(ContactOtpPurpose.EmailLogin, "ada@example.com", "000000")));
+
+        Assert.InRange(service.CodeComparisons, 1, 5);
+        Assert.Equal(50, results.Length);
+        Assert.DoesNotContain(results, result => result.Succeeded);
+    }
+
+    [Fact]
+    public async Task Verify_limits_apply_per_ip_and_device()
+    {
+        var service = CreateService(
+            new MemorySignInCache(),
+            new RecordingEmailSender(),
+            new RecordingSmsSender(),
+            "123456",
+            signIn: new SignInOptions
+            {
+                MaxVerificationsPerWindowPerIp = 1,
+                MaxVerificationsPerWindowPerDevice = 1,
+                ResendCooldownSeconds = 0
+            });
+
+        var ip = await service.VerifyAsync(
+            ContactOtpPurpose.EmailLogin,
+            "one@example.com",
+            "000000",
+            new ContactOtpVerifyContext("203.0.113.9", null));
+        var ipAgain = await service.VerifyAsync(
+            ContactOtpPurpose.EmailLogin,
+            "two@example.com",
+            "000000",
+            new ContactOtpVerifyContext("203.0.113.9", null));
+        var device = await service.VerifyAsync(
+            ContactOtpPurpose.EmailLogin,
+            "three@example.com",
+            "000000",
+            new ContactOtpVerifyContext("198.51.100.20", "device-9"));
+        var deviceAgain = await service.VerifyAsync(
+            ContactOtpPurpose.EmailLogin,
+            "four@example.com",
+            "000000",
+            new ContactOtpVerifyContext("198.51.100.21", "device-9"));
+
+        Assert.Equal(ContactOtpStatus.InvalidCode, ip.Status);
+        Assert.Equal(ContactOtpStatus.RateLimited, ipAgain.Status);
+        Assert.Equal(ContactOtpStatus.InvalidCode, device.Status);
+        Assert.Equal(ContactOtpStatus.RateLimited, deviceAgain.Status);
+    }
+
     private static ContactOtpService CreateService(
         MemorySignInCache cache,
         RecordingEmailSender email,

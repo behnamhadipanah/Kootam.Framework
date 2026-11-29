@@ -1,7 +1,8 @@
 namespace Kootam.Caching.Redis.Adapter;
 
 /// <summary>
-/// Lua scripts for atomic counters and locks. Keys are passed through unchanged.
+/// Lua scripts for atomic counters, locks, and get-and-delete.
+/// Keys are passed through <see cref="RedisKeys.Literal"/> with no prefix.
 /// </summary>
 public static class RedisAtomicScripts
 {
@@ -26,5 +27,14 @@ public static class RedisAtomicScripts
           return redis.call('DEL', KEYS[1])
         end
         return 0
+        """;
+
+    /// <summary>Returns the current string value and deletes the key. A missing key returns nil.</summary>
+    public const string GetAndDelete = """
+        local value = redis.call('GET', KEYS[1])
+        if value then
+          redis.call('DEL', KEYS[1])
+        end
+        return value
         """;
 }

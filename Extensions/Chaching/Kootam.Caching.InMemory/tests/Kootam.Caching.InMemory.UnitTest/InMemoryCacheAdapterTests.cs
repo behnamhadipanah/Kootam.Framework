@@ -47,6 +47,29 @@ public class InMemoryCacheAdapterTests
         Assert.IsType<InMemoryCacheAdapter>(store);
         Assert.Same(store, provider.GetRequiredService<IAtomicCounter>());
         Assert.Same(store, provider.GetRequiredService<IDistributedLock>());
+        Assert.Same(store, provider.GetRequiredService<ICacheGetAndRemove>());
+    }
+
+    [Fact]
+    public async Task Cache_counter_and_lock_keys_are_stored_literally()
+    {
+        var cache = new InMemoryCacheAdapter();
+        await cache.SetAsync("auth:literal", new Payload("v"));
+
+        Assert.NotNull(await cache.GetAsync<Payload>("auth:literal"));
+        Assert.Null(await cache.GetAsync<Payload>("prefix:auth:literal"));
+
+        var taken = await cache.GetAndRemoveAsync<Payload>("auth:literal");
+        Assert.Equal("v", taken?.Value);
+        Assert.Null(await cache.GetAsync<Payload>("auth:literal"));
+
+        var counter = await cache.IncrementAsync("auth:literal-count", TimeSpan.FromMinutes(1));
+        Assert.Equal(1, counter.Value);
+        Assert.Equal(1, await ((IAtomicCounter)cache).GetAsync("auth:literal-count"));
+
+        var handle = await cache.TryAcquireAsync("auth:literal-lock", TimeSpan.FromSeconds(5));
+        Assert.NotNull(handle);
+        Assert.Equal("auth:literal-lock", handle.Key);
     }
 
     private sealed record Payload(string Value);

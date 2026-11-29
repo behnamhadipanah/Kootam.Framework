@@ -34,6 +34,10 @@ public sealed class SignInOptions
 
     public int MaxVerificationAttempts { get; set; } = 5;
 
+    public int MaxVerificationsPerWindowPerIp { get; set; } = 20;
+
+    public int MaxVerificationsPerWindowPerDevice { get; set; } = 10;
+
     public ExternalSignInOptions External { get; set; } = new();
 
     public bool IsEnabled(ContactOtpPurpose purpose)

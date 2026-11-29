@@ -12,12 +12,14 @@ public class UnitOfWork<TDbContext>(BaseCommandDbContext<TDbContext> context) : 
 
     public IDbContextTransaction BeginTransaction()
     {
+        EnsureUserTransactionSupported();
         _transaction = context.Database.BeginTransaction();
         return _transaction;
     }
 
     public async Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
     {
+        EnsureUserTransactionSupported();
         _transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         return _transaction;
     }
@@ -56,20 +58,38 @@ public class UnitOfWork<TDbContext>(BaseCommandDbContext<TDbContext> context) : 
 
     }
 
+    /// <summary>
+    /// Runs <paramref name="action"/> and <c>SaveChanges</c> in one transaction inside the context execution strategy.
+    /// A retrying strategy may invoke <paramref name="action"/> again after a transient failure, so the action must tolerate that.
+    /// </summary>
     public async Task ExecuteInTransactionAsync(Func<Task> action, CancellationToken cancellationToken = default)
     {
-        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        try
+        var strategy = context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async token =>
         {
-            await action();
-            await context.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-            await context.DispatchAfterCommitAsync(cancellationToken);
-        }
-        catch
-        {
-            await transaction.RollbackAsync(cancellationToken);
-            throw;
-        }
+            await using var transaction = await context.Database.BeginTransactionAsync(token);
+            try
+            {
+                await action();
+                await context.SaveChangesAsync(token);
+                await transaction.CommitAsync(token);
+                await context.DispatchAfterCommitAsync(token);
+            }
+            catch
+            {
+                await transaction.RollbackAsync(token);
+                throw;
+            }
+        }, cancellationToken);
+    }
+
+    private void EnsureUserTransactionSupported()
+    {
+        var strategy = context.Database.CreateExecutionStrategy();
+        if (!strategy.RetriesOnFailure)
+            return;
+
+        throw new InvalidOperationException(
+            "BeginTransaction cannot start a user transaction while the execution strategy retries failures. Use ExecuteInTransactionAsync so the transaction runs inside CreateExecutionStrategy().");
     }
 }

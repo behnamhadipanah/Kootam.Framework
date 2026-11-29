@@ -38,6 +38,8 @@ builder.Services.AddKootamSignIn(builder.Configuration);
     "MaxRequestsPerWindowPerIp": 20,
     "MaxRequestsPerWindowPerDevice": 10,
     "MaxVerificationAttempts": 5,
+    "MaxVerificationsPerWindowPerIp": 20,
+    "MaxVerificationsPerWindowPerDevice": 10,
     "EmailOtp": {
       "Enabled": true,
       "CodeExpirationMinutes": 10,
@@ -99,7 +101,7 @@ var verified = await otp.VerifyAsync(ContactOtpPurpose.MobileLogin, phoneNumber,
 5. اگر ارسال شکست بخورد، کد پاک می‌شود و نتیجه `DeliveryFailed` است.
 6. `VerifyAsync` فقط شمارهٔ تأییدشده را برمی‌گرداند. کد یک‌بارمصرف است.
 
-`InvalidCode` هم برای کد غلط است و هم برای کد منقضی. بعد از `MaxVerificationAttempts` نتیجه `RateLimited` است.
+`InvalidCode` هم برای کد غلط است و هم برای کد منقضی. شمارندهٔ تلاش قبل از مقایسه زیاد می‌شود و بالاتر از `MaxVerificationAttempts` بدون مقایسه `RateLimited` برمی‌گردد. کد درست فقط یک بار مصرف می‌شود؛ درخواست هم‌زمان دوم `InvalidCode` است. `VerifyAsync` با `ContactOtpVerifyContext` سقف جدا برای IP و دستگاه دارد (`MaxVerificationsPerWindowPerIp` و `MaxVerificationsPerWindowPerDevice` روی همان `RequestWindowMinutes`). بدون context آن دو سقف اعمال نمی‌شود.
 
 ## حالت Log در توسعه
 

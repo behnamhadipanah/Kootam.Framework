@@ -1,10 +1,16 @@
+using System.Text.Json;
 using Kootam.Caching.Abstractions;
 using StackExchange.Redis;
 
 namespace Kootam.Caching.Redis.Adapter;
 
-public partial class RedisCacheAdapter : IAtomicCounter, IDistributedLock
+public partial class RedisCacheAdapter : IAtomicCounter, IDistributedLock, ICacheGetAndRemove
 {
+    private static readonly JsonSerializerOptions CacheJson = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
     /// <inheritdoc />
     public async Task<CounterResult> IncrementAsync(string key, TimeSpan ttlOnCreate, long by = 1, CancellationToken ct = default)
     {
@@ -13,7 +19,7 @@ public partial class RedisCacheAdapter : IAtomicCounter, IDistributedLock
         var ttlMs = Math.Max(1, (long)ttlOnCreate.TotalMilliseconds);
         var raw = await db.ScriptEvaluateAsync(
             RedisAtomicScripts.Increment,
-            new RedisKey[] { key },
+            new RedisKey[] { RedisKeys.Literal(key) },
             new RedisValue[] { by, ttlMs });
 
         var values = (RedisResult[])raw!;
@@ -28,7 +34,7 @@ public partial class RedisCacheAdapter : IAtomicCounter, IDistributedLock
     {
         ct.ThrowIfCancellationRequested();
         var db = _redisContext.GetDatabase(_configName);
-        var raw = await db.StringGetAsync(key);
+        var raw = await db.StringGetAsync(RedisKeys.Literal(key));
         return raw.HasValue && long.TryParse(raw.ToString(), out var value) ? value : 0;
     }
 
@@ -37,7 +43,24 @@ public partial class RedisCacheAdapter : IAtomicCounter, IDistributedLock
     {
         ct.ThrowIfCancellationRequested();
         var db = _redisContext.GetDatabase(_configName);
-        await db.KeyDeleteAsync(key);
+        await db.KeyDeleteAsync(RedisKeys.Literal(key));
+    }
+
+    /// <inheritdoc />
+    public async Task<T?> GetAndRemoveAsync<T>(string key) where T : class
+    {
+        var db = _redisContext.GetDatabase(_configName);
+        var raw = await db.ScriptEvaluateAsync(
+            RedisAtomicScripts.GetAndDelete,
+            new RedisKey[] { RedisKeys.Literal(key) });
+        if (raw.IsNull)
+            return null;
+
+        var json = raw.ToString();
+        if (string.IsNullOrWhiteSpace(json))
+            return null;
+
+        return JsonSerializer.Deserialize<T>(json, CacheJson);
     }
 
     /// <inheritdoc />
@@ -46,8 +69,9 @@ public partial class RedisCacheAdapter : IAtomicCounter, IDistributedLock
         ct.ThrowIfCancellationRequested();
         var db = _redisContext.GetDatabase(_configName);
         var token = Guid.NewGuid().ToString("N");
-        var acquired = await db.StringSetAsync(key, token, ttl, When.NotExists);
-        return acquired ? new RedisLockHandle(db, key, token) : null;
+        var literalKey = RedisKeys.Literal(key);
+        var acquired = await db.StringSetAsync(literalKey, token, ttl, When.NotExists);
+        return acquired ? new RedisLockHandle(db, literalKey, token) : null;
     }
 
     private sealed class RedisLockHandle(IDatabase database, string key, string token) : ILockHandle

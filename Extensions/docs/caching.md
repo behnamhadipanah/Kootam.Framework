@@ -149,7 +149,7 @@ Use namespaced keys to avoid collisions:
 {service}:{entity}:list:{hash}   → product:list:abc123
 ```
 
-Always set expiry for data that can become stale. Counter and lock keys are passed through unchanged; Redis does not add a prefix.
+Always set expiry for data that can become stale. Cache entries, counters, and locks use the same literal keys. Redis does not add a prefix, so `auth:*` keys are stored exactly as written.
 
 ---
 

@@ -177,7 +177,7 @@ Sample uses `Host.CreateDefaultBuilder` with `OrderPublisherWorker` and `OrderSu
 
 ## Reliability
 
-Publishes call `ConfirmSelect` and wait up to `ConfirmTimeoutSeconds`. Each consumed queue gets `{queue}.dlq` and a direct dead-letter exchange. Handler failures are republished with `x-retry-count` until `SubscribeOptions.MaxDeliveryAttempts`, then the original body is published to the dead-letter queue with an `x-error` header. `ConsumerCount` starts that many consumers. Cancelling the subscribe token cancels the consumers and closes the channel. The handler runs inside a logging scope that contains `CorrelationId`.
+Publishes call `ConfirmSelect` and wait up to `ConfirmTimeoutSeconds`. Each consumed queue gets `{queue}.dlq` and a direct dead-letter exchange. Handler failures are published to `{queue}.retry.{seconds}` with `x-retry-count`. That queue's `x-message-ttl` is the delay, and it dead-letters back to the main queue. `SubscribeOptions.RetryDelaysSeconds` defaults to `[5, 30, 120]`; an empty list republishes immediately. After `MaxDeliveryAttempts` the original body is published to the dead-letter queue with an `x-error` header. `ConsumerCount` starts that many consumers. Cancelling the subscribe token cancels the consumers and closes the channel. The handler runs inside a logging scope that contains `CorrelationId`.
 
 Topic subscriptions use the existing options. The default exchange type stays `direct`.
 

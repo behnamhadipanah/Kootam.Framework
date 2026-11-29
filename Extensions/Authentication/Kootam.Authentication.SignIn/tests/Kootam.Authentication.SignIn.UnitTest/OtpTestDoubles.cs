@@ -5,7 +5,7 @@ using Kootam.Sms;
 
 namespace Kootam.Authentication.SignIn.UnitTest;
 
-internal sealed class MemorySignInCache : ICacheStore, IAtomicCounter, IDistributedLock
+internal sealed class MemorySignInCache : ICacheStore, IAtomicCounter, IDistributedLock, ICacheGetAndRemove
 {
     private readonly Dictionary<string, (object Value, DateTimeOffset? Expires)> items = [];
     private readonly Dictionary<string, (long Value, DateTimeOffset Expires)> counters = [];
@@ -14,18 +14,45 @@ internal sealed class MemorySignInCache : ICacheStore, IAtomicCounter, IDistribu
 
     public TimeProvider Clock { get; set; } = TimeProvider.System;
 
-    public Task<bool> ExistsAsync(string key) => Task.FromResult(Read(key) is not null);
+    public Task<bool> ExistsAsync(string key)
+    {
+        lock (gate)
+            return Task.FromResult(Read(key) is not null);
+    }
 
-    public Task<T?> GetAsync<T>(string key) where T : class => Task.FromResult(Read(key) as T);
+    public Task<T?> GetAsync<T>(string key) where T : class
+    {
+        lock (gate)
+            return Task.FromResult(Read(key) as T);
+    }
 
     public Task SetAsync<T>(string key, T value, TimeSpan? expiry = null) where T : class
     {
-        DateTimeOffset? expires = expiry is null ? null : Clock.GetUtcNow().Add(expiry.Value);
-        items[key] = (value, expires);
-        return Task.CompletedTask;
+        lock (gate)
+        {
+            DateTimeOffset? expires = expiry is null ? null : Clock.GetUtcNow().Add(expiry.Value);
+            items[key] = (value, expires);
+            return Task.CompletedTask;
+        }
     }
 
-    public Task<bool> RemoveAsync(string key) => Task.FromResult(items.Remove(key));
+    public Task<bool> RemoveAsync(string key)
+    {
+        lock (gate)
+            return Task.FromResult(items.Remove(key));
+    }
+
+    public Task<T?> GetAndRemoveAsync<T>(string key) where T : class
+    {
+        lock (gate)
+        {
+            var value = Read(key) as T;
+            if (value is not null)
+                items.Remove(key);
+
+            return Task.FromResult(value);
+        }
+    }
 
     private object? Read(string key)
     {

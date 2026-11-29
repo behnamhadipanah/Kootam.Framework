@@ -72,7 +72,7 @@ public class SqlRefreshTokenService<TUserKey>(IRefreshTokenRepository<TUserKey> 
         };
     }
 
-    public async Task RotateAsync(RefreshToken<TUserKey> oldToken, RefreshToken<TUserKey> newToken,
+    public async Task<RefreshToken<TUserKey>> RotateAsync(RefreshToken<TUserKey> oldToken, RefreshToken<TUserKey> newToken,
         CancellationToken cancellationToken = new CancellationToken())
     {
         var entity = await refreshTokenRepository.FindAsync(oldToken.Token, cancellationToken);
@@ -95,5 +95,6 @@ public class SqlRefreshTokenService<TUserKey>(IRefreshTokenRepository<TUserKey> 
         }, cancellationToken);
 
         await refreshTokenRepository.SaveChangesAsync(cancellationToken);
+        return newToken;
     }
 }

@@ -11,6 +11,7 @@ public interface ILockHandle : IAsyncDisposable
 
 /// <summary>
 /// Single-holder lock. Acquire is <c>SET key token NX PX ttl</c>. Release is compare-and-delete.
+/// Keys are literal and share the <see cref="ICacheStore"/> key space. No prefix is added.
 /// </summary>
 public interface IDistributedLock
 {

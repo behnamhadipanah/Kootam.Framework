@@ -2,6 +2,7 @@ namespace Kootam.Caching.Abstractions;
 
 /// <summary>
 /// Atomic integer counter. The time to live is applied only when the key is created.
+/// Keys are literal and share the <see cref="ICacheStore"/> key space. No prefix is added.
 /// </summary>
 public interface IAtomicCounter
 {

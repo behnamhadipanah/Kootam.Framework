@@ -75,6 +75,7 @@ public sealed class ContactOtpService(
             codeKey,
             new ContactOtpCacheEntry(purpose, normalized, OtpCodeHasher.Hash(plainCode), expiresAt, 0),
             lifetime);
+        await counters.ResetAsync(FailKey(purpose, normalized), cancellationToken);
 
         try
         {
@@ -97,18 +98,36 @@ public sealed class ContactOtpService(
         return ContactOtpResult.Success(normalized);
     }
 
-    public async Task<ContactOtpResult> VerifyAsync(
+    public Task<ContactOtpResult> VerifyAsync(
         ContactOtpPurpose purpose,
         string destination,
         string code,
         CancellationToken cancellationToken = default)
+        => VerifyAsync(purpose, destination, code, null, cancellationToken);
+
+    public async Task<ContactOtpResult> VerifyAsync(
+        ContactOtpPurpose purpose,
+        string destination,
+        string code,
+        ContactOtpVerifyContext? context,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!options.Value.IsEnabled(purpose))
+        var settings = options.Value;
+        if (!settings.IsEnabled(purpose))
             return ContactOtpResult.Fail(ContactOtpStatus.Disabled);
 
         if (!ContactAddress.TryNormalize(purpose, destination, out var normalized) || string.IsNullOrWhiteSpace(code))
             return ContactOtpResult.Fail(ContactOtpStatus.InvalidCode);
+
+        if (context is not null)
+        {
+            var window = TimeSpan.FromMinutes(Math.Max(1, settings.RequestWindowMinutes));
+            var limited = await LimitAsync(VerifyIpKey(context.Ip), window, Math.Max(1, settings.MaxVerificationsPerWindowPerIp), cancellationToken)
+                ?? await LimitAsync(VerifyDeviceKey(context.DeviceId), window, Math.Max(1, settings.MaxVerificationsPerWindowPerDevice), cancellationToken);
+            if (limited is not null)
+                return limited;
+        }
 
         var codeKey = CodeKey(purpose, normalized);
         var entry = await cache.GetAsync<ContactOtpCacheEntry>(codeKey);
@@ -124,35 +143,48 @@ public sealed class ContactOtpService(
             return ContactOtpResult.Fail(ContactOtpStatus.InvalidCode);
         }
 
-        var maxAttempts = Math.Max(1, options.Value.MaxVerificationAttempts);
+        var maxAttempts = Math.Max(1, settings.MaxVerificationAttempts);
         var failKey = FailKey(purpose, normalized);
         var remaining = entry.ExpiresAt - now;
         if (remaining < TimeSpan.FromSeconds(1))
             remaining = TimeSpan.FromSeconds(1);
 
-        if (await counters.GetAsync(failKey, cancellationToken) >= maxAttempts)
+        var failed = await counters.IncrementAsync(failKey, remaining, ct: cancellationToken);
+        if (failed.Value > maxAttempts)
         {
             await cache.RemoveAsync(codeKey);
-            await counters.ResetAsync(failKey, cancellationToken);
             return ContactOtpResult.Fail(ContactOtpStatus.RateLimited);
         }
 
+        CodeComparisons++;
         if (!OtpCodeHasher.Verify(code.Trim(), entry.CodeHash))
-        {
-            var failed = await counters.IncrementAsync(failKey, remaining, ct: cancellationToken);
-            if (failed.Value >= maxAttempts)
-            {
-                await cache.RemoveAsync(codeKey);
-                await counters.ResetAsync(failKey, cancellationToken);
-                return ContactOtpResult.Fail(ContactOtpStatus.RateLimited);
-            }
-
             return ContactOtpResult.Fail(ContactOtpStatus.InvalidCode);
-        }
 
-        await cache.RemoveAsync(codeKey);
+        var consumed = await TakeCodeAsync(codeKey, cancellationToken);
+        if (consumed is null || !string.Equals(consumed.CodeHash, entry.CodeHash, StringComparison.Ordinal))
+            return ContactOtpResult.Fail(ContactOtpStatus.InvalidCode);
+
         await counters.ResetAsync(failKey, cancellationToken);
         return ContactOtpResult.Success(normalized);
+    }
+
+    /// <summary>Number of code comparisons performed by this instance. Used by tests.</summary>
+    internal int CodeComparisons { get; private set; }
+
+    private async Task<ContactOtpCacheEntry?> TakeCodeAsync(string codeKey, CancellationToken cancellationToken)
+    {
+        if (cache is ICacheGetAndRemove atomic)
+            return await atomic.GetAndRemoveAsync<ContactOtpCacheEntry>(codeKey);
+
+        await using var hold = await locks.TryAcquireAsync(codeKey + ":consume", TimeSpan.FromSeconds(5), cancellationToken);
+        if (hold is null)
+            return null;
+
+        var current = await cache.GetAsync<ContactOtpCacheEntry>(codeKey);
+        if (current is not null)
+            await cache.RemoveAsync(codeKey);
+
+        return current;
     }
 
     private async Task SendAsync(
@@ -229,6 +261,12 @@ public sealed class ContactOtpService(
 
     private static string? DeviceKey(string? deviceId)
         => string.IsNullOrWhiteSpace(deviceId) ? null : $"auth:contact-otp-device:{deviceId.Trim()}";
+
+    private static string? VerifyIpKey(string? ip)
+        => string.IsNullOrWhiteSpace(ip) ? null : $"auth:contact-otp-verify-ip:{ip.Trim()}";
+
+    private static string? VerifyDeviceKey(string? deviceId)
+        => string.IsNullOrWhiteSpace(deviceId) ? null : $"auth:contact-otp-verify-device:{deviceId.Trim()}";
 
     private static string Fingerprint(ContactOtpPurpose purpose, string destination)
     {

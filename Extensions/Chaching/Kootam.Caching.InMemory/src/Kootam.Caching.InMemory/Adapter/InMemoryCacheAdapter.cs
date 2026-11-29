@@ -3,7 +3,7 @@ using Kootam.Caching.Abstractions;
 
 namespace Kootam.Caching.InMemory.Adapter;
 
-public class InMemoryCacheAdapter : ICacheStore, IAtomicCounter, IDistributedLock
+public class InMemoryCacheAdapter : ICacheStore, IAtomicCounter, IDistributedLock, ICacheGetAndRemove
 {
     private readonly ConcurrentDictionary<string, Entry> store = new();
     private readonly ConcurrentDictionary<string, CounterEntry> counters = new();
@@ -31,6 +31,18 @@ public class InMemoryCacheAdapter : ICacheStore, IAtomicCounter, IDistributedLoc
 
     public Task<bool> RemoveAsync(string key)
         => Task.FromResult(store.TryRemove(key, out _));
+
+    public Task<T?> GetAndRemoveAsync<T>(string key) where T : class
+    {
+        lock (gate)
+        {
+            var value = Read(key) as T;
+            if (value is not null)
+                store.TryRemove(key, out _);
+
+            return Task.FromResult(value);
+        }
+    }
 
     private object? Read(string key)
     {

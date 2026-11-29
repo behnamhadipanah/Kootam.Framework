@@ -10,14 +10,20 @@ namespace Kootam.Outbox;
 
 /// <summary>
 /// Claims due outbox rows, publishes them, and deletes processed rows past retention.
+/// Ordering for one <see cref="OutboxMessage.OrderingKey"/> is not guaranteed when a row is retried:
+/// a later event for that key can be published while an earlier one waits. Consumers must be idempotent and order-tolerant.
 /// </summary>
 public sealed class OutboxPublisherService<TDbContext>(
     IServiceScopeFactory scopeFactory,
     IOptions<OutboxOptions> options,
-    ILogger<OutboxPublisherService<TDbContext>> logger) : BackgroundService
+    ILogger<OutboxPublisherService<TDbContext>> logger,
+    IOutboxClaimStrategy? claims = null) : BackgroundService
     where TDbContext : DbContext
 {
     private readonly OutboxOptions settings = options.Value;
+    private readonly IOutboxClaimStrategy claimStrategy = claims ?? new RelationalOutboxClaimStrategy();
+    private readonly object retentionGate = new();
+    private DateTime nextRetentionUtc = DateTime.MinValue;
 
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -45,35 +51,14 @@ public sealed class OutboxPublisherService<TDbContext>(
         var publisher = scope.ServiceProvider.GetRequiredService<IMessagePublisher>();
         var now = DateTime.UtcNow;
         var owner = Guid.NewGuid().ToString("N");
-        var lockUntil = now.AddMinutes(2);
-        var claimed = new List<Guid>();
-
-        for (var index = 0; index < Math.Max(1, settings.BatchSize); index++)
-        {
-            var candidateId = await db.Set<OutboxMessage>()
-                .Where(message => message.ProcessedAtUtc == null
-                    && message.Error == null
-                    && message.NextAttemptAtUtc <= now
-                    && (message.LockedUntilUtc == null || message.LockedUntilUtc < now))
-                .OrderBy(message => message.NextAttemptAtUtc)
-                .Select(message => (Guid?)message.Id)
-                .FirstOrDefaultAsync(cancellationToken);
-
-            if (candidateId is null)
-                break;
-
-            var updated = await db.Set<OutboxMessage>()
-                .Where(message => message.Id == candidateId
-                    && message.ProcessedAtUtc == null
-                    && message.Error == null
-                    && (message.LockedUntilUtc == null || message.LockedUntilUtc < now))
-                .ExecuteUpdateAsync(setters => setters
-                    .SetProperty(message => message.LockedBy, owner)
-                    .SetProperty(message => message.LockedUntilUtc, lockUntil), cancellationToken);
-
-            if (updated == 1)
-                claimed.Add(candidateId.Value);
-        }
+        var lockUntil = now.AddSeconds(Math.Max(1, settings.LeaseSeconds));
+        var claimed = await claimStrategy.ClaimAsync(
+            db,
+            owner,
+            now,
+            lockUntil,
+            Math.Max(1, settings.BatchSize),
+            cancellationToken);
 
         foreach (var id in claimed)
         {
@@ -119,9 +104,24 @@ public sealed class OutboxPublisherService<TDbContext>(
             await db.SaveChangesAsync(cancellationToken);
         }
 
+        if (!RetentionDue(DateTime.UtcNow))
+            return;
+
         var cutoff = DateTime.UtcNow.AddDays(-Math.Max(1, settings.RetentionDays));
         await db.Set<OutboxMessage>()
             .Where(message => message.ProcessedAtUtc != null && message.ProcessedAtUtc < cutoff)
             .ExecuteDeleteAsync(cancellationToken);
+    }
+
+    private bool RetentionDue(DateTime utcNow)
+    {
+        lock (retentionGate)
+        {
+            if (utcNow < nextRetentionUtc)
+                return false;
+
+            nextRetentionUtc = utcNow.AddMinutes(Math.Max(1, settings.RetentionIntervalMinutes));
+            return true;
+        }
     }
 }

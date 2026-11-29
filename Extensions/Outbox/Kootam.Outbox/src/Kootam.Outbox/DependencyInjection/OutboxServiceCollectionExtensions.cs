@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Kootam.Outbox.DependencyInjection;
 
@@ -18,6 +19,7 @@ public static class OutboxServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configuration);
 
         services.AddOptions<OutboxOptions>().Bind(configuration.GetSection(OutboxOptions.SectionName));
+        services.TryAddSingleton<IOutboxClaimStrategy, RelationalOutboxClaimStrategy>();
         services.AddScoped<IOutbox>(provider => new EfOutbox(provider.GetRequiredService<TDbContext>()));
         services.AddSingleton<OutboxPublisherService<TDbContext>>();
         services.AddHostedService(provider => provider.GetRequiredService<OutboxPublisherService<TDbContext>>());

@@ -21,6 +21,7 @@ public sealed class EfOutbox(DbContext context) : IOutbox
             RoutingKey = routingKey,
             Payload = JsonSerializer.Serialize(integrationEvent, JsonOptions),
             CorrelationId = correlationId,
+            OrderingKey = integrationEvent.OrderingKey,
             OccurredAtUtc = integrationEvent.OccurredAtUtc,
             NextAttemptAtUtc = integrationEvent.OccurredAtUtc
         });

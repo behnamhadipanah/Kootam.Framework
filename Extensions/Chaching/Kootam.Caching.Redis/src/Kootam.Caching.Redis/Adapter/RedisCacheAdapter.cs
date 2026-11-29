@@ -33,7 +33,7 @@ public partial class RedisCacheAdapter : ICacheAdapter
         try
         {
             _logger.LogDebug("Getting cache key: {Key}", key);
-            var result = await _repository.GetAsync<T>(key, _configName);
+            var result = await _repository.GetAsync<T>(RedisKeys.Literal(key), _configName);
 
             if (result != null)
                 _logger.LogDebug("Cache hit for key: {Key}", key);
@@ -54,7 +54,7 @@ public partial class RedisCacheAdapter : ICacheAdapter
         try
         {
             _logger.LogDebug("Setting cache key: {Key} (Expiry: {Expiry})", key, expiry);
-            await _repository.SetAsync(key, value, expiry, _configName);
+            await _repository.SetAsync(RedisKeys.Literal(key), value, expiry, _configName);
         }
         catch (Exception ex)
         {
@@ -68,7 +68,7 @@ public partial class RedisCacheAdapter : ICacheAdapter
         try
         {
             _logger.LogDebug("Removing cache key: {Key}", key);
-            return await _repository.RemoveAsync(key, _configName);
+            return await _repository.RemoveAsync(RedisKeys.Literal(key), _configName);
         }
         catch (Exception ex)
         {
@@ -81,7 +81,7 @@ public partial class RedisCacheAdapter : ICacheAdapter
     {
         try
         {
-            return await _repository.ExistsAsync(key, _configName);
+            return await _repository.ExistsAsync(RedisKeys.Literal(key), _configName);
         }
         catch (Exception ex)
         {

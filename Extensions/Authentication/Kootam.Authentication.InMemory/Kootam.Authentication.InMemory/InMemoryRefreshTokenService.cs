@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
 using Kootam.Authentication.Abstractions.Models;
+using Kootam.Authentication.Abstractions.Options;
 using Kootam.Authentication.Abstractions.Services;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Kootam.Authentication.InMemory;
 
@@ -13,10 +15,22 @@ public sealed class InMemoryRefreshTokenService<TUserKey> : IRefreshTokenService
     private readonly ConcurrentDictionary<Guid, HashSet<string>> byFamily = new();
     private readonly object gate = new();
     private readonly ILogger<InMemoryRefreshTokenService<TUserKey>> logger;
+    private readonly TimeProvider time;
+    private readonly RefreshTokensOptions settings;
 
     public InMemoryRefreshTokenService(ILogger<InMemoryRefreshTokenService<TUserKey>> logger)
+        : this(logger, TimeProvider.System, Options.Create(new RefreshTokensOptions()))
+    {
+    }
+
+    public InMemoryRefreshTokenService(
+        ILogger<InMemoryRefreshTokenService<TUserKey>> logger,
+        TimeProvider timeProvider,
+        IOptions<RefreshTokensOptions> options)
     {
         this.logger = logger;
+        time = timeProvider;
+        settings = options.Value;
     }
 
     public Task StoreAsync(RefreshToken<TUserKey> refreshToken, CancellationToken cancellationToken = default)
@@ -52,7 +66,7 @@ public sealed class InMemoryRefreshTokenService<TUserKey> : IRefreshTokenService
         }
     }
 
-    public Task RotateAsync(RefreshToken<TUserKey> oldToken, RefreshToken<TUserKey> newToken, CancellationToken cancellationToken = default)
+    public Task<RefreshToken<TUserKey>> RotateAsync(RefreshToken<TUserKey> oldToken, RefreshToken<TUserKey> newToken, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         lock (gate)
@@ -64,8 +78,14 @@ public sealed class InMemoryRefreshTokenService<TUserKey> : IRefreshTokenService
                 && !string.Equals(stored.DeviceId, oldToken.DeviceId, StringComparison.Ordinal))
                 throw new InvalidOperationException("Refresh token device mismatch.");
 
+            var now = time.GetUtcNow().UtcDateTime;
             if (stored.Revoked is not null)
             {
+                if (stored.ReplacedByToken is not null
+                    && RefreshTokenReuse.IsWithinLeeway(stored.Revoked.Value, now, settings.ReuseLeewaySeconds)
+                    && tokens.TryGetValue(stored.ReplacedByToken, out var child))
+                    return Task.FromResult(child);
+
                 RevokeFamily(stored);
                 logger.LogWarning(
                     "Refresh token reuse detected for user {UserId}. Family {FamilyId} was revoked.",
@@ -76,7 +96,7 @@ public sealed class InMemoryRefreshTokenService<TUserKey> : IRefreshTokenService
 
             var familyId = stored.FamilyId ?? newToken.FamilyId ?? Guid.NewGuid();
             stored.FamilyId = familyId;
-            stored.Revoked = DateTime.UtcNow;
+            stored.Revoked = now;
             stored.ReplacedByToken = newToken.Token;
             stored.RevokedByIp = oldToken.RevokedByIp;
             newToken.FamilyId = familyId;
@@ -85,9 +105,8 @@ public sealed class InMemoryRefreshTokenService<TUserKey> : IRefreshTokenService
             tokens[newToken.Token] = newToken;
             Index(stored);
             Index(newToken);
+            return Task.FromResult(newToken);
         }
-
-        return Task.CompletedTask;
     }
 
     public Task RevokeAllForUserAsync(TUserKey userId, CancellationToken cancellationToken = default)

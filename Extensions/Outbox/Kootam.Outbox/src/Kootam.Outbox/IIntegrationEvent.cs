@@ -8,4 +8,11 @@ public interface IIntegrationEvent
 
     /// <summary>UTC time the event occurred.</summary>
     DateTime OccurredAtUtc { get; }
+
+    /// <summary>
+    /// Optional aggregate identity stored on the outbox row.
+    /// The publisher does not keep order for one key when a delivery is retried.
+    /// Consumers must be idempotent and tolerate reordering.
+    /// </summary>
+    string? OrderingKey => null;
 }

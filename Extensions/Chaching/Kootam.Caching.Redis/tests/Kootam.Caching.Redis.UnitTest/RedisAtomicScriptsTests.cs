@@ -21,4 +21,17 @@ public class RedisAtomicScriptsTests
         Assert.Contains("ARGV[1]", RedisAtomicScripts.CompareAndDelete, StringComparison.Ordinal);
         Assert.Contains("DEL", RedisAtomicScripts.CompareAndDelete, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Get_and_delete_removes_the_key_it_reads()
+    {
+        Assert.Contains("GET", RedisAtomicScripts.GetAndDelete, StringComparison.Ordinal);
+        Assert.Contains("DEL", RedisAtomicScripts.GetAndDelete, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Cache_keys_stay_literal()
+    {
+        Assert.Equal("auth:refresh:token", RedisKeys.Literal("auth:refresh:token"));
+    }
 }
