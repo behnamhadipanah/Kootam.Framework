@@ -1,9 +1,9 @@
-﻿using Kootam.Framework.Abstractions;
-using Kootam.Framework.Domain.Contracts;
+﻿using Kootam.Framework.Domain.Contracts;
 using Kootam.Framework.Infrastructure.Extensions;
 using Kootam.Framework.Infrastructure.Persistence.DbContexts;
 using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
+using Kootam.Framework.Abstractions;
 
 namespace Kootam.Framework.Infrastructure.Persistence.Repositories;
 

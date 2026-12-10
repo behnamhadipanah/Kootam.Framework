@@ -1,7 +1,5 @@
-﻿using Kootam.Framework.Utilities.Extensions;
-using Microsoft.EntityFrameworkCore.Diagnostics;
+﻿using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.Data.Common;
-
 namespace Kootam.Framework.Infrastructure.Interceptors;
 
 public class SetPersianYeKeInterceptor : DbCommandInterceptor

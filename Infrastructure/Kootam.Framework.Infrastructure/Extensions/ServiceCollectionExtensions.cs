@@ -1,7 +1,6 @@
 ﻿using Kootam.Framework.Infrastructure.Persistence.DbContexts;
 using Kootam.Framework.Infrastructure.Persistence.SeedData;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 

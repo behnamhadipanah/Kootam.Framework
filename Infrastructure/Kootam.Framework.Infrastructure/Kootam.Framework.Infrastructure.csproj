@@ -12,6 +12,7 @@
 		<PackageReference Include="Kootam.Framework.Abstractions" Version="1.0.0" />
 	</ItemGroup>
 	<ItemGroup>
+		<ProjectReference Include="..\..\Common\Kootam.Framework.Abstractions\Kootam.Framework.Abstractions.csproj" />
 		<ProjectReference Include="..\..\Domain\Kootam.Framework.Domain\Kootam.Framework.Domain.csproj" />
 		<PackageReference Include="Kootam.Framework.Utilities" Version="1.0.0" />
 		<PackageReference Include="Kootam.UserManagement.Abstractions" Version="1.0.0" />
