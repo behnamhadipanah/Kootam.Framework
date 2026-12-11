@@ -10,7 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="Kootam.Cqrs.Abstractions" Version="$(KootamVersion)" />
-    <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.14" />
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="11.0.1" />
   </ItemGroup>
 	<ItemGroup>
 		<None Include="icon.png" Pack="true" PackagePath="\" />
