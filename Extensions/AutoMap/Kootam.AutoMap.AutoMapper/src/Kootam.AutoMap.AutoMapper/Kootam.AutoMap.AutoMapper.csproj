@@ -12,7 +12,7 @@
   <ItemGroup>
     <PackageReference Include="Kootam.AutoMap.Abstractions" Version="$(KootamVersion)" />
     <PackageReference Include="AutoMapper" Version="16.2.0" />
-    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="11.0.1" />
     <PackageReference Include="System.Security.Cryptography.Xml" Version="11.0.1" />
   </ItemGroup>
 
