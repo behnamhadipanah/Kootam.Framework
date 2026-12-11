@@ -22,7 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Kootam.Authentication.SignIn\Kootam.Authentication.SignIn.csproj" />
-    <ProjectReference Include="..\..\..\..\Send\Sms\Kootam.Sms\src\Kootam.Sms\Kootam.Sms.csproj" />
+    <PackageReference Include="Kootam.Sms" Version="$(KootamVersion)" />
   </ItemGroup>
 
 </Project>

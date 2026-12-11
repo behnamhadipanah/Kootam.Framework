@@ -10,7 +10,7 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="11.0.1" />
-        <ProjectReference Include="..\..\..\..\Kootam.Abstractions\Kootam.MessageBroker.Abstractions\Kootam.MessageBroker.Abstractions.csproj" />
+        <PackageReference Include="Kootam.MessageBroker.Abstractions" Version="$(KootamVersion)" />
         <PackageReference Include="System.Security.Cryptography.Xml" Version="11.0.1" />
         <PackageReference Include="RabbitMQ.Client" Version="7.3.0" />
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.1" />

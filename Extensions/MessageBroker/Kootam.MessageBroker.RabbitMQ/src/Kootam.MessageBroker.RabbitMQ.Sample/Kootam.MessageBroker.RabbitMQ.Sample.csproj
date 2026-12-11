@@ -13,6 +13,6 @@
 
     <ItemGroup>
       <ProjectReference Include="..\Kootam.MessageBroker.RabbitMQ\Kootam.MessageBroker.RabbitMQ.csproj" />
-      <ProjectReference Include="..\..\..\..\Kootam.Abstractions\Kootam.MessageBroker.Abstractions\Kootam.MessageBroker.Abstractions.csproj" />
+      <PackageReference Include="Kootam.MessageBroker.Abstractions" Version="$(KootamVersion)" />
     </ItemGroup>
 </Project>

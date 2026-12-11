@@ -10,7 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Kootam.Jobs.Abstractions\Kootam.Jobs.Abstractions.csproj" />
+    <PackageReference Include="Kootam.Jobs.Abstractions" Version="$(KootamVersion)" />
   </ItemGroup>
 
   <ItemGroup>

@@ -8,13 +8,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Kootam.Caching.InMemory" Version="1.0.0" />
-    <PackageReference Include="Kootam.Sms" Version="1.0.0" />
+    <PackageReference Include="Kootam.Caching.InMemory" Version="$(KootamVersion)" />
+    <PackageReference Include="Kootam.Sms" Version="$(KootamVersion)" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Kootam.Authentication.SignIn\Kootam.Authentication.SignIn.csproj" />
-    <ProjectReference Include="..\..\..\..\Send\Email\Kootam.Email\src\Kootam.Email\Kootam.Email.csproj" />
+    <PackageReference Include="Kootam.Email" Version="$(KootamVersion)" />
   </ItemGroup>
 
 </Project>

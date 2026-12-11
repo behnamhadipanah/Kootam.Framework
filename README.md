@@ -71,7 +71,7 @@ Kootam.Framework/
 ├── Presentations/        # Base controllers, middleware, host extensions
 ├── Extensions/           # Optional packages (CQRS, Auth, Caching, MessageBroker, …)
 ├── nugets/               # Local NuGet feed output
-├── script/               # Pack & update scripts (win / linux)
+├── script/               # Pack scripts (pack-nugets.bat / pack-nugets.sh)
 └── Kootam.Framework.slnx # Core framework solution
 ```
 
@@ -429,23 +429,21 @@ dotnet build Kootam.Framework.slnx -c Release
 
 ### Pack Local NuGet Packages
 
+Pass the package version on the command line. Every library is packed in dependency order (abstractions first), samples and test projects are skipped.
+
 **Windows:**
 
 ```powershell
-.\script\win\Pack-Kootam.Framework.ps1   # core framework
-.\script\win\Pack-Kootam.Abstractions.ps1
-.\script\win\Pack-Extensions.ps1          # all extensions
+.\script\pack-nugets.bat 1.2.0
 ```
 
 **Linux:**
 
 ```bash
-./script/linux/Pack-Kootam.Framework.sh
-./script/linux/Pack-Kootam.Abstractions.sh
-./script/linux/Pack-Extensions.sh
+./script/pack-nugets.sh 1.2.0
 ```
 
-Output goes to `./nugets/`. Consuming projects must reference this folder via `nuget.config`.
+Output goes to `./nugets/`. Kootam projects reference each other only as packages (`Version="$(KootamVersion)"`), restored from this folder via `nuget.config`. Details and the current dependency order: [script/README.md](script/README.md).
 
 ---
 

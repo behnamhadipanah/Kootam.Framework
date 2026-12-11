@@ -1,0 +1,23 @@
+<Project>
+
+  <!--
+    Version of every Kootam package.
+
+    Each library is packed with this version, and every Kootam.* PackageReference
+    in the repository uses it (Version="$(KootamVersion)"), so the framework is
+    always restored as one consistent set from the local "nugets" folder.
+
+    The pack scripts (script/pack-nugets.sh, script/pack-nugets.bat) take the
+    version as an argument and update the value below after a successful pack.
+  -->
+  <PropertyGroup>
+    <KootamVersion Condition="'$(KootamVersion)' == ''">1.0.0</KootamVersion>
+    <Version>$(KootamVersion)</Version>
+  </PropertyGroup>
+
+  <!-- Samples and test projects are never packed. -->
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Sample')) Or $(MSBuildProjectName.EndsWith('.Samples')) Or $(MSBuildProjectName.Contains('.UnitTest')) Or $(MSBuildProjectName.Contains('.IntegrationTest')) Or $(MSBuildProjectName.EndsWith('.Test')) Or $(MSBuildProjectName.EndsWith('.Tests'))">
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+</Project>

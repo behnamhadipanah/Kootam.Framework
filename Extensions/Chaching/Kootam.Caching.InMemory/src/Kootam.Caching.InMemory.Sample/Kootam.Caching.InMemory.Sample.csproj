@@ -8,7 +8,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Kootam.Caching.Abstractions" Version="1.0.0" />
+        <PackageReference Include="Kootam.Caching.Abstractions" Version="$(KootamVersion)" />
         <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.14" />
     </ItemGroup>
 

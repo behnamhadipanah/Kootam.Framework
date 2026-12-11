@@ -5,7 +5,6 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 		<Authors>Behnam Hadipanah</Authors>
-		<Version>1.0.0</Version>
 		<Description>Email document and delivery contracts for Kootam applications.</Description>
 		<PackageIcon>icon.png</PackageIcon>
 	</PropertyGroup>

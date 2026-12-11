@@ -9,7 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Kootam.Modules\Kootam.Modules.csproj" />
-    <ProjectReference Include="..\..\..\..\..\Infrastructure\Kootam.Framework.Infrastructure\Kootam.Framework.Infrastructure.csproj" />
+    <PackageReference Include="Kootam.Framework.Infrastructure" Version="$(KootamVersion)" />
   </ItemGroup>
 
   <ItemGroup>

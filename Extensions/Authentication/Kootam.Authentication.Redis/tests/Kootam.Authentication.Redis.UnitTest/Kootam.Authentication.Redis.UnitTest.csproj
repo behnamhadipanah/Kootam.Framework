@@ -18,7 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Kootam.Authentication.Redis\Kootam.Authentication.Redis.csproj" />
-    <ProjectReference Include="..\..\..\..\Kootam.Abstractions\Kootam.Authentication.Abstractions\Kootam.Authentication.Abstractions.csproj" />
+    <PackageReference Include="Kootam.Authentication.Abstractions" Version="$(KootamVersion)" />
   </ItemGroup>
 
 </Project>

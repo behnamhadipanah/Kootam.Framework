@@ -9,10 +9,10 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Kootam.Authentication.Abstractions" Version="1.0.0" />
-		<PackageReference Include="Kootam.Cqrs.Abstractions" Version="1.0.0" />
-		<PackageReference Include="Kootam.Framework.Application" Version="1.0.0" />
-		<PackageReference Include="Kootam.Framework.Utilities" Version="1.0.0" />
+		<PackageReference Include="Kootam.Authentication.Abstractions" Version="$(KootamVersion)" />
+		<PackageReference Include="Kootam.Cqrs.Abstractions" Version="$(KootamVersion)" />
+		<PackageReference Include="Kootam.Framework.Application" Version="$(KootamVersion)" />
+		<PackageReference Include="Kootam.Framework.Utilities" Version="$(KootamVersion)" />
 		<PackageReference Include="Microsoft.AspNetCore.Http" Version="2.3.13" />
 		<PackageReference Include="Microsoft.AspNetCore.Mvc" Version="2.3.13" />
 		<PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.1" />
@@ -23,10 +23,6 @@
 
 	<ItemGroup>
 		<None Include="icon.png" Pack="true" PackagePath="\" />
-	</ItemGroup>
-
-	<ItemGroup>
-	  <ProjectReference Include="..\..\Common\Kootam.Framework.Utilities.Common\Kootam.Framework.Utilities.csproj" />
 	</ItemGroup>
 
 </Project>
