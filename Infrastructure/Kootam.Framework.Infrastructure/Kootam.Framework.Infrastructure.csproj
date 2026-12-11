@@ -15,10 +15,10 @@
 		<PackageReference Include="Kootam.Framework.Domain" Version="$(KootamVersion)" />
 		<PackageReference Include="Kootam.Framework.Utilities" Version="$(KootamVersion)" />
 		<PackageReference Include="Kootam.UserManagement.Abstractions" Version="$(KootamVersion)" />
-		<PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.10" />
-		<PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.10" />
-		<PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.10" />
-		<PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.10" />
+		<PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.14" />
+		<PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+		<PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="11.0.1" />
+		<PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="11.0.1" />
 		<PackageReference Include="System.Security.Cryptography.Xml" Version="11.0.1" />
 	</ItemGroup>
 

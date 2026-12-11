@@ -10,7 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="Kootam.UserManagement.Abstractions" Version="$(KootamVersion)" />
-    <PackageReference Include="Microsoft.AspNetCore.Http" Version="2.3.13" />
+    <PackageReference Include="Microsoft.AspNetCore.Http" Version="2.3.15" />
   </ItemGroup>
 	<ItemGroup>
 		<None Include="icon.png" Pack="true" PackagePath="\" />
