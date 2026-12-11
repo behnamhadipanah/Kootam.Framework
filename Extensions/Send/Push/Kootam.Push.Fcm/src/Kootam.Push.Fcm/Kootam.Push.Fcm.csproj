@@ -15,7 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\..\..\Kootam.Abstractions\Kootam.Push.Abstractions\Kootam.Push.Abstractions.csproj" />
+    <PackageReference Include="Kootam.Push.Abstractions" Version="$(KootamVersion)" />
   </ItemGroup>
 
   <ItemGroup>

@@ -6,7 +6,6 @@
     <Nullable>enable</Nullable>
     <Authors>Behnam Hadipanah</Authors>
     <Description>Branded email documents and SMTP delivery for Kootam applications.</Description>
-    <Version>1.0.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 
@@ -16,7 +15,7 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="Kootam.Email.Abstractions" Version="1.0.0" />
+    <PackageReference Include="Kootam.Email.Abstractions" Version="$(KootamVersion)" />
     <PackageReference Include="MailKit" Version="4.18.2" />
   </ItemGroup>
 

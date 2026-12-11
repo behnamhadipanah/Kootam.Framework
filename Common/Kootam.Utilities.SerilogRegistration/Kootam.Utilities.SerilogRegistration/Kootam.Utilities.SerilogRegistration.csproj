@@ -10,7 +10,7 @@
 
 
     <ItemGroup>
-        <PackageReference Include="Kootam.UserManagement.Abstractions" Version="1.0.0" />
+        <PackageReference Include="Kootam.UserManagement.Abstractions" Version="$(KootamVersion)" />
         <PackageReference Include="Microsoft.AspNetCore.Http.Abstractions" Version="2.3.13" />
         <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.14" />
         <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.14" />
