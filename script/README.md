@@ -63,7 +63,6 @@ Packages on the same level do not depend on each other.
 | 0 | `Kootam.Email.Abstractions` | - |
 | 0 | `Kootam.Framework.Domain` | - |
 | 0 | `Kootam.Framework.Utilities` | - |
-| 0 | `Kootam.Framework.Utilities.Tools` | - |
 | 0 | `Kootam.Jobs.Abstractions` | - |
 | 0 | `Kootam.MessageBroker.Abstractions` | - |
 | 0 | `Kootam.Persistence.Postgres` | - |
