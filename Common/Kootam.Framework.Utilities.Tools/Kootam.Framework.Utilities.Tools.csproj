@@ -4,6 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- Not packed: this project does not build yet (missing MediatR, ASP.NET Core and Framework.Models references). -->
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
 
 </Project>
