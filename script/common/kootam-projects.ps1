@@ -6,6 +6,7 @@
 # Kootam package it references. After dot-sourcing, these are set:
 #
 #   $RepoRoot    repository root
+#   $OutputDir   <repo>\nugets, the local package feed
 #   $order       project paths in dependency order
 #   $projectId   project path -> package id
 #   $level       package id   -> dependency level (0 = no Kootam dependency)
@@ -14,6 +15,7 @@
 # Keep this file behaviourally equivalent to script/common/kootam-projects.sh.
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$OutputDir = Join-Path $RepoRoot "nugets"
 $Configuration = "Release"
 
 function Step([string]$message) {
@@ -37,6 +39,27 @@ function Get-PropsVersion {
     $m = [regex]::Match($props, '<KootamVersion\b[^>]*>\s*([^<]*?)\s*</KootamVersion>')
     if ($m.Success) { return $m.Groups[1].Value }
     return ""
+}
+
+# NuGet global packages folder (empty if unknown). Needs dotnet on PATH.
+function Get-GlobalPackagesDir {
+    $line = (& dotnet nuget locals global-packages --list) | Select-Object -Last 1
+    if ($line -match 'global-packages:\s*(.+)$') { return $Matches[1].Trim() }
+    return ""
+}
+
+# Remove $id $version from <repo>\nugets and from the global packages folder
+# $globalPackages, so the next restore uses the package built now instead of
+# an older copy with the same version.
+function Remove-Package([string]$id, [string]$version) {
+    foreach ($ext in @('nupkg', 'snupkg')) {
+        $old = Join-Path $OutputDir "$id.$version.$ext"
+        if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
+    }
+    if ($globalPackages) {
+        $cached = Join-Path (Join-Path $globalPackages $id.ToLowerInvariant()) $version
+        if (Test-Path -LiteralPath $cached) { Remove-Item -LiteralPath $cached -Recurse -Force }
+    }
 }
 
 # Print the dependency order.

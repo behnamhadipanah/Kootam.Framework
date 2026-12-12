@@ -3,7 +3,8 @@ setlocal
 
 rem ==========================================================================
 rem  Kootam build (Windows): builds every library in dependency order.
-rem  Samples and test projects are not built. Pack first (dotnet_pack.bat).
+rem  Samples and test projects are not built. A project with no package of
+rem  this version in <repo>\nugets yet is packed there after its build.
 rem
 rem  The work is done by dotnet_build.ps1 next to this file; the project order
 rem  comes from script\common\kootam-projects.ps1.

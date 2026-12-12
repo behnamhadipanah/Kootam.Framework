@@ -44,7 +44,6 @@ if (-not $Version) {
 . (Join-Path $PSScriptRoot "..\common\kootam-projects.ps1")
 Assert-Version $Version
 
-$OutputDir = Join-Path $RepoRoot "nugets"
 $PropsFile = Join-Path $RepoRoot "Directory.Build.props"
 
 Step "Pack order for version $Version ($($order.Count) packages)"
@@ -59,9 +58,7 @@ New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 
 # A rebuilt version (for example 1.2.0 packed again) would otherwise be served
 # from the global packages cache, so drop the cached copy of this version.
-$globalPackages = ""
-$localsLine = (& dotnet nuget locals global-packages --list) | Select-Object -Last 1
-if ($localsLine -match 'global-packages:\s*(.+)$') { $globalPackages = $Matches[1].Trim() }
+$globalPackages = Get-GlobalPackagesDir
 
 $i = 0
 foreach ($project in $order) {
@@ -70,14 +67,7 @@ foreach ($project in $order) {
     Step "[$i/$($order.Count)] $id $Version"
     Write-Host "Project: $($project.Substring($RepoRoot.Length + 1))"
 
-    foreach ($ext in @('nupkg', 'snupkg')) {
-        $old = Join-Path $OutputDir "$id.$Version.$ext"
-        if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
-    }
-    if ($globalPackages) {
-        $cached = Join-Path (Join-Path $globalPackages $id.ToLowerInvariant()) $Version
-        if (Test-Path -LiteralPath $cached) { Remove-Item -LiteralPath $cached -Recurse -Force }
-    }
+    Remove-Package $id $Version
 
     & dotnet pack $project -c $Configuration -o $OutputDir --force "-p:KootamVersion=$Version"
     if ($LASTEXITCODE -ne 0) {
