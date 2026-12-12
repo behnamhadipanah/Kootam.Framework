@@ -6,7 +6,13 @@
     Builds every library project of the repository in dependency order: a
     project is built only after every Kootam package it references, and the
     first failure stops the run. Kootam.* dependencies are restored from
-    <repo>\nugets, so pack them first (script\win\dotnet_pack.bat).
+    <repo>\nugets.
+
+    When <repo>\nugets has no package of this version for a project yet (for
+    example on a fresh clone), the project is packed there right after its
+    build, so the projects that depend on it can restore it. Packages that
+    already exist are left as they are: run script\win\dotnet_pack.bat to
+    recreate them from the current code.
 
     Sample projects (*.Sample) and test projects (*.UnitTest, *.Tests, tests\)
     are not built.
@@ -47,6 +53,9 @@ if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
     Write-Host "ERROR: dotnet SDK not found on PATH." -ForegroundColor Red
     exit 1
 }
+New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
+$globalPackages = Get-GlobalPackagesDir
+$packed = 0
 
 $i = 0
 foreach ($project in $order) {
@@ -61,7 +70,19 @@ foreach ($project in $order) {
         Write-Host "FAILED: $id. Projects that depend on it were not built." -ForegroundColor Red
         exit 1
     }
+
+    if (-not (Test-Path -LiteralPath (Join-Path $OutputDir "$id.$Version.nupkg"))) {
+        Write-Host "Packing $id $Version into nugets (no package of this version yet)..."
+        Remove-Package $id $Version
+        & dotnet pack $project -c $Configuration -o $OutputDir --no-build --no-restore "-p:KootamVersion=$Version"
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host ""
+            Write-Host "FAILED: pack of $id. Projects that depend on it were not built." -ForegroundColor Red
+            exit 1
+        }
+        $packed++
+    }
 }
 
-Step "Done: $($order.Count) projects built ($Configuration, KootamVersion $Version)"
+Step "Done: $($order.Count) projects built ($Configuration, KootamVersion $Version), $packed missing packages added to nugets"
 exit 0

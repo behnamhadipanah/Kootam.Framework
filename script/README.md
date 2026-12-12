@@ -66,9 +66,15 @@ What a run does:
 
 Builds the same projects in the same order with
 `dotnet build -c Release -p:KootamVersion=<version>`, and stops at the first
-failure. It produces no packages: the `Kootam.*` dependencies are restored from
-`nugets`, so run `dotnet_pack` first. The version is optional and defaults to
-the `KootamVersion` in `Directory.Build.props`.
+failure. The version is optional and defaults to the `KootamVersion` in
+`Directory.Build.props`.
+
+The `Kootam.*` dependencies are restored from `nugets`. When `nugets` has no
+package of that version for a project yet (for example on a fresh clone), the
+build packs the project there right after building it, so the projects that
+depend on it can restore it. A clean clone therefore builds with no earlier
+`dotnet_pack` run. Packages that already exist are left as they are; run
+`dotnet_pack` to recreate them from the current code.
 
 ```bat
 script\win\dotnet_build.bat

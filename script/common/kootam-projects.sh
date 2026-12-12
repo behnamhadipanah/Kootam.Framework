@@ -6,6 +6,7 @@
 # Kootam package it references. After sourcing, these are set:
 #
 #   REPO_ROOT    repository root
+#   OUTPUT_DIR   <repo>/nugets, the local package feed
 #   ORDER        project paths in dependency order
 #   PROJECT_ID   project path -> package id
 #   LEVEL        package id   -> dependency level (0 = no Kootam dependency)
@@ -15,6 +16,7 @@
 
 KOOTAM_COMMON_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$KOOTAM_COMMON_DIR/../.." && pwd)"
+OUTPUT_DIR="$REPO_ROOT/nugets"
 CONFIGURATION="Release"
 
 step() {
@@ -35,6 +37,23 @@ require_version() {
 # KootamVersion currently set in Directory.Build.props.
 props_version() {
     sed -n 's:.*<KootamVersion\b[^>]*>[[:space:]]*\([^<]*[^<[:space:]]\)[[:space:]]*</KootamVersion>.*:\1:p' "$REPO_ROOT/Directory.Build.props" | head -n 1
+}
+
+# NuGet global packages folder (empty if unknown). Needs dotnet on PATH.
+global_packages_dir() {
+    dotnet nuget locals global-packages --list | sed -E 's/^[^:]*global-packages:[[:space:]]*//' | tail -n 1
+}
+
+# Remove <id> <version> from <repo>/nugets and from the global packages
+# folder $GLOBAL_PACKAGES, so the next restore uses the package built now
+# instead of an older copy with the same version.
+drop_package() {
+    local id="$1" version="$2" lower_id
+    rm -f "$OUTPUT_DIR/$id.$version.nupkg" "$OUTPUT_DIR/$id.$version.snupkg"
+    lower_id="$(tr '[:upper:]' '[:lower:]' <<< "$id")"
+    if [[ -n "${GLOBAL_PACKAGES:-}" && -d "$GLOBAL_PACKAGES/$lower_id/$version" ]]; then
+        rm -rf "${GLOBAL_PACKAGES:?}/$lower_id/$version"
+    fi
 }
 
 # Print the dependency order.

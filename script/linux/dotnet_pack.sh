@@ -47,7 +47,6 @@ fi
 source "$(dirname "${BASH_SOURCE[0]}")/../common/kootam-projects.sh"
 require_version "$VERSION"
 
-OUTPUT_DIR="$REPO_ROOT/nugets"
 PROPS_FILE="$REPO_ROOT/Directory.Build.props"
 
 step "Pack order for version $VERSION (${#ORDER[@]} packages)"
@@ -59,7 +58,7 @@ mkdir -p "$OUTPUT_DIR"
 
 # A rebuilt version (for example 1.2.0 packed again) would otherwise be served
 # from the global packages cache, so drop the cached copy of this version.
-GLOBAL_PACKAGES="$(dotnet nuget locals global-packages --list | sed -E 's/^[^:]*global-packages:[[:space:]]*//' | tail -n 1)"
+GLOBAL_PACKAGES="$(global_packages_dir)"
 
 i=0
 for project in "${ORDER[@]}"; do
@@ -68,11 +67,7 @@ for project in "${ORDER[@]}"; do
     step "[$i/${#ORDER[@]}] $id $VERSION"
     echo "Project: ${project#"$REPO_ROOT"/}"
 
-    rm -f "$OUTPUT_DIR/$id.$VERSION.nupkg" "$OUTPUT_DIR/$id.$VERSION.snupkg"
-    lower_id="$(tr '[:upper:]' '[:lower:]' <<< "$id")"
-    if [[ -n "$GLOBAL_PACKAGES" && -d "$GLOBAL_PACKAGES/$lower_id/$VERSION" ]]; then
-        rm -rf "${GLOBAL_PACKAGES:?}/$lower_id/$VERSION"
-    fi
+    drop_package "$id" "$VERSION"
 
     if ! dotnet pack "$project" -c "$CONFIGURATION" -o "$OUTPUT_DIR" --force \
             "-p:KootamVersion=$VERSION"; then
