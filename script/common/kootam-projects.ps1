@@ -1,60 +1,54 @@
-<#
-.SYNOPSIS
-    Kootam NuGet pack (Windows). Normally started through pack-nugets.bat.
+# Shared by script/win/dotnet_pack.ps1 and script/win/dotnet_build.ps1.
+# Dot-source it; do not run it.
+#
+# Finds every library project of the repository (samples and test projects
+# excluded) and sorts them in dependency order: a project comes after every
+# Kootam package it references. After dot-sourcing, these are set:
+#
+#   $RepoRoot    repository root
+#   $order       project paths in dependency order
+#   $projectId   project path -> package id
+#   $level       package id   -> dependency level (0 = no Kootam dependency)
+#   $deps        project path -> Kootam package ids
+#
+# Keep this file behaviourally equivalent to script/common/kootam-projects.sh.
 
-.DESCRIPTION
-    Packs every library project of the repository into <repo>\nugets with the
-    given version, in dependency order: a package is packed only after every
-    Kootam package it references has been packed, so each pack restores its
-    Kootam.* dependencies from <repo>\nugets (see nuget.config).
-
-    Sample projects (*.Sample) and test projects (*.UnitTest, *.Tests, tests\)
-    are never packed.
-
-    After a successful pack the default KootamVersion in Directory.Build.props
-    is set to the version, so IDE builds restore the packages just created.
-
-    Keep this script behaviourally equivalent to script/pack-nugets.sh.
-
-.PARAMETER Version
-    Package version to create, for example 1.2.0 or 1.2.0-beta.1.
-
-.PARAMETER DryRun
-    Only print the dependency order, do not pack.
-
-.EXAMPLE
-    .\pack-nugets.ps1 1.2.0
-    .\pack-nugets.ps1 1.2.0 -DryRun
-#>
-[CmdletBinding()]
-param(
-    [Parameter(Position = 0)]
-    [string]$Version = "",
-    [switch]$DryRun
-)
-
-$ErrorActionPreference = "Stop"
-Set-StrictMode -Version 2
-
-$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$OutputDir = Join-Path $RepoRoot "nugets"
-$PropsFile = Join-Path $RepoRoot "Directory.Build.props"
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $Configuration = "Release"
-
-if (-not $Version) {
-    Write-Host "ERROR: the package version is required, for example: pack-nugets.bat 1.2.0" -ForegroundColor Red
-    exit 2
-}
-if ($Version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$') {
-    Write-Host "ERROR: '$Version' is not a valid package version (expected x.y.z or x.y.z-suffix)." -ForegroundColor Red
-    exit 2
-}
 
 function Step([string]$message) {
     Write-Host ""
     Write-Host "==================================================" -ForegroundColor Cyan
     Write-Host $message -ForegroundColor Yellow
     Write-Host "==================================================" -ForegroundColor Cyan
+}
+
+# Exit with an error unless $value is a valid package version.
+function Assert-Version([string]$value) {
+    if ($value -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$') {
+        Write-Host "ERROR: '$value' is not a valid package version (expected x.y.z or x.y.z-suffix)." -ForegroundColor Red
+        exit 2
+    }
+}
+
+# KootamVersion currently set in Directory.Build.props.
+function Get-PropsVersion {
+    $props = [System.IO.File]::ReadAllText((Join-Path $RepoRoot "Directory.Build.props"))
+    $m = [regex]::Match($props, '<KootamVersion\b[^>]*>\s*([^<]*?)\s*</KootamVersion>')
+    if ($m.Success) { return $m.Groups[1].Value }
+    return ""
+}
+
+# Print the dependency order.
+function Write-Order {
+    $i = 0
+    foreach ($project in $order) {
+        $i++
+        $id = $projectId[$project]
+        $line = "{0,3}. [level {1}] {2,-40}" -f $i, $level[$id], $id
+        if ($deps[$project].Count -gt 0) { $line += " <- " + ($deps[$project] -join ', ') }
+        Write-Host $line
+    }
 }
 
 # ---------------------------------------------------------------------------
@@ -170,70 +164,3 @@ while ($remaining.Count -gt 0) {
     $remaining = $blocked
     $current++
 }
-
-Step "Pack order for version $Version ($($order.Count) packages)"
-$i = 0
-foreach ($project in $order) {
-    $i++
-    $id = $projectId[$project]
-    $line = "{0,3}. [level {1}] {2,-40}" -f $i, $level[$id], $id
-    if ($deps[$project].Count -gt 0) { $line += " <- " + ($deps[$project] -join ', ') }
-    Write-Host $line
-}
-
-if ($DryRun) { exit 0 }
-
-# ---------------------------------------------------------------------------
-# 4. Pack, one project at a time
-# ---------------------------------------------------------------------------
-
-if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
-    Write-Host "ERROR: dotnet SDK not found on PATH." -ForegroundColor Red
-    exit 1
-}
-New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
-
-# A rebuilt version (for example 1.2.0 packed again) would otherwise be served
-# from the global packages cache, so drop the cached copy of this version.
-$globalPackages = ""
-$localsLine = (& dotnet nuget locals global-packages --list) | Select-Object -Last 1
-if ($localsLine -match 'global-packages:\s*(.+)$') { $globalPackages = $Matches[1].Trim() }
-
-$i = 0
-foreach ($project in $order) {
-    $i++
-    $id = $projectId[$project]
-    Step "[$i/$($order.Count)] $id $Version"
-    Write-Host "Project: $($project.Substring($RepoRoot.Length + 1))"
-
-    foreach ($ext in @('nupkg', 'snupkg')) {
-        $old = Join-Path $OutputDir "$id.$Version.$ext"
-        if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
-    }
-    if ($globalPackages) {
-        $cached = Join-Path (Join-Path $globalPackages $id.ToLowerInvariant()) $Version
-        if (Test-Path -LiteralPath $cached) { Remove-Item -LiteralPath $cached -Recurse -Force }
-    }
-
-    & dotnet pack $project -c $Configuration -o $OutputDir --force "-p:KootamVersion=$Version"
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host ""
-        Write-Host "FAILED: $id. Packages that depend on it were not packed." -ForegroundColor Red
-        exit 1
-    }
-}
-
-# ---------------------------------------------------------------------------
-# 5. Make the new version the default for IDE builds
-# ---------------------------------------------------------------------------
-
-if (Test-Path -LiteralPath $PropsFile) {
-    $props = [System.IO.File]::ReadAllText($PropsFile)
-    $props = [regex]::Replace($props, '(<KootamVersion\b[^>]*>)[^<]*(</KootamVersion>)', "`${1}$Version`${2}")
-    [System.IO.File]::WriteAllText($PropsFile, $props, (New-Object System.Text.UTF8Encoding($false)))
-    Write-Host ""
-    Write-Host "Directory.Build.props: KootamVersion set to $Version."
-}
-
-Step "Done: $($order.Count) packages, version $Version, in $OutputDir"
-exit 0

@@ -7,7 +7,7 @@
     in the repository uses it (Version="$(KootamVersion)"), so the framework is
     always restored as one consistent set from the local "nugets" folder.
 
-    The pack scripts (script/pack-nugets.sh, script/pack-nugets.bat) take the
+    The pack scripts (script/linux/dotnet_pack.sh, script/win/dotnet_pack.bat) take the
     version as an argument and update the value below after a successful pack.
   -->
   <PropertyGroup>

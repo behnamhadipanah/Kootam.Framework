@@ -65,7 +65,7 @@ Each extension follows a common structure:
 1. **Pack** extensions locally (if not on a remote feed):
 
    ```powershell
-   .\script\pack-nugets.bat 1.2.0      # Linux: ./script/pack-nugets.sh 1.2.0
+   .\script\win\dotnet_pack.bat 1.2.0      # Linux: ./script/linux/dotnet_pack.sh 1.2.0
    ```
 
 2. **Reference** the abstraction + one implementation in your service project.
@@ -116,4 +116,4 @@ When adding or modifying extension usage in a backend service:
 ## Related
 
 - [Root README](../../README.md) — Core framework (Domain, Infrastructure, Presentations)
-- Pack scripts: `script/pack-nugets.bat`, `script/pack-nugets.sh` ([script/README.md](../../script/README.md))
+- Pack scripts: `script/win/dotnet_pack.bat`, `script/linux/dotnet_pack.sh` ([script/README.md](../../script/README.md))

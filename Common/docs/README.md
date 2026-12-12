@@ -101,4 +101,4 @@ app.UseScalar();
 
 - [Root README](../../README.md) — Core framework architecture
 - [Extensions/docs](../Extensions/docs/README.md) — Optional extension packages
-- Pack scripts: `script/pack-nugets.bat`, `script/pack-nugets.sh` ([script/README.md](../../script/README.md))
+- Pack scripts: `script/win/dotnet_pack.bat`, `script/linux/dotnet_pack.sh` ([script/README.md](../../script/README.md))

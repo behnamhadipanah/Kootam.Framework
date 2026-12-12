@@ -1,4 +1,4 @@
-# Packing the Kootam NuGet packages
+# Building and packing the Kootam NuGet packages
 
 Every library project in this repository is published as a NuGet package into
 the local feed `<repo>/nugets`. Kootam projects never reference each other by
@@ -7,30 +7,46 @@ path: a project that needs another Kootam library installs it as a package
 `nuget.config` maps every `Kootam.*` package to the `nugets` folder.
 
 Sample projects (`*.Sample`) and test projects (`*.UnitTest`, `*.Tests`,
-anything under `tests/`) are never packed. They may keep a `ProjectReference`
-to the library of their own solution, so they always test the current source;
-every other Kootam library they use comes in as a package.
+anything under `tests/`) are never built or packed by these scripts. They may
+keep a `ProjectReference` to the library of their own solution, so they always
+test the current source; every other Kootam library they use comes in as a
+package.
 
-## Usage
+## Layout
+
+```
+script/
+├── common/
+│   ├── kootam-projects.sh    # shared by the Linux scripts: finds projects, computes the order
+│   └── kootam-projects.ps1   # same logic for the Windows scripts
+├── linux/
+│   ├── dotnet_pack.sh
+│   └── dotnet_build.sh
+└── win/
+    ├── dotnet_pack.bat       # runs dotnet_pack.ps1
+    ├── dotnet_pack.ps1
+    ├── dotnet_build.bat      # runs dotnet_build.ps1
+    └── dotnet_build.ps1
+```
+
+Both commands use the same dependency order, computed on every run from the
+project files, so a new project or a new reference needs no change to the
+scripts. Keep `kootam-projects.sh` and `kootam-projects.ps1` equivalent.
+
+## dotnet_pack: create the packages
 
 The version is passed on the command line. It becomes the version of every
 package and of every `Kootam.*` dependency inside them.
 
-Windows:
-
 ```bat
-script\pack-nugets.bat 1.2.0
-script\pack-nugets.bat 1.2.0 -DryRun
+script\win\dotnet_pack.bat 1.2.0
+script\win\dotnet_pack.bat 1.2.0 -DryRun
 ```
-
-Linux / macOS:
 
 ```bash
-./script/pack-nugets.sh 1.2.0
-./script/pack-nugets.sh 1.2.0 --dry-run
+./script/linux/dotnet_pack.sh 1.2.0
+./script/linux/dotnet_pack.sh 1.2.0 --dry-run
 ```
-
-`-DryRun` / `--dry-run` only prints the pack order.
 
 What a run does:
 
@@ -46,8 +62,27 @@ What a run does:
 4. Sets the default `KootamVersion` in `Directory.Build.props` to the new
    version, so builds from the IDE restore the packages just created.
 
-The order is computed on every run, so a new project or a new reference needs
-no change to the scripts.
+## dotnet_build: build in dependency order
+
+Builds the same projects in the same order with
+`dotnet build -c Release -p:KootamVersion=<version>`, and stops at the first
+failure. It produces no packages: the `Kootam.*` dependencies are restored from
+`nugets`, so run `dotnet_pack` first. The version is optional and defaults to
+the `KootamVersion` in `Directory.Build.props`.
+
+```bat
+script\win\dotnet_build.bat
+script\win\dotnet_build.bat 1.2.0
+script\win\dotnet_build.bat -DryRun
+```
+
+```bash
+./script/linux/dotnet_build.sh
+./script/linux/dotnet_build.sh 1.2.0
+./script/linux/dotnet_build.sh --dry-run
+```
+
+`-DryRun` / `--dry-run` only prints the order.
 
 ## Current dependency order
 
