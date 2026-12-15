@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Kootam.Payments.Flonixo.Sample/Kootam.Payments.Flonixo.Sample.csproj" />
+    <Project Path="src/Kootam.Payments.Flonixo/Kootam.Payments.Flonixo.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Kootam.Payments.Flonixo.UnitTest/Kootam.Payments.Flonixo.UnitTest.csproj" />
+  </Folder>
+</Solution>

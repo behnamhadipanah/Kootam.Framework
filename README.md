@@ -103,6 +103,7 @@ Kootam.Framework/
 | **Jobs** | `Kootam.Jobs`, `Kootam.Jobs.Abstractions` |
 | **Modules** | `Kootam.Modules` |
 | **Postgres** | `Kootam.Persistence.Postgres` |
+| **Payments** | `Kootam.Payments.Flonixo` |
 | **Observability** | `Kootam.Utilities.SerilogRegistration`, `Kootam.Utilities.OpenTelemetry`, `Kootam.Utilities.ScalarRegistration` |
 
 Each extension includes a `*.Sample` project demonstrating usage.
