@@ -20,6 +20,7 @@ Each extension is a standalone NuGet package under `Extensions/`. Abstractions d
 | Jobs | `Kootam.Jobs.Abstractions` | `Kootam.Jobs` | [jobs.md](./jobs.md) |
 | Modules | — | `Kootam.Modules` | [modules.md](./modules.md) |
 | Postgres | — | `Kootam.Persistence.Postgres` | [postgres.md](./postgres.md) |
+| Payments | — | `Kootam.Payments.Flonixo` | [flonixo.md](./flonixo.md) |
 | Translation | `Kootam.Translator.Abstractions` | `Kootam.Translator.Json`, `Kootam.Translator.Database` | [translator.md](./translator.md) |
 | User Management | `Kootam.UserManagement.Abstractions` | `Kootam.UserManagement` | [user-management.md](./user-management.md) |
 | Shared contracts | `Kootam.Abstractions/*` | — | [abstractions.md](./abstractions.md) |
@@ -41,6 +42,7 @@ Extensions/
 ├── MessageBroker/
 ├── Jobs/
 ├── Modules/
+├── Payments/               # Flonixo merchant API client
 ├── Translator/
 ├── UserManagement/
 ├── Serializers/             # Work in progress
